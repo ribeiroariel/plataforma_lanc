@@ -8,6 +8,7 @@ import { Retrato } from "@/components/Retrato";
 import { Revelar } from "@/components/ui/Revelar";
 import { EMAIL_LANC, INSTAGRAM_LANC } from "@/components/Contato";
 import EquipeGrade from "./EquipeGrade";
+import { embaralhar } from "@/lib/embaralhar";
 
 export const metadata: Metadata = {
   title: "Quem somos — LANC",
@@ -35,22 +36,19 @@ export default async function QuemSomos() {
   }
 
   const orientadora = pessoas.find((p) => p.papel === "orientador");
-  // Pós-graduação primeiro; dentro de cada vínculo, quem tem foto e
-  // apresentação vem antes (a grade fica mais bonita), depois por nome.
-  const equipe = pessoas
-    .filter((p) => p.papel === "bolsista")
-    .sort((a, b) => {
-      const va = ORDEM_VINCULO.indexOf(a.vinculo ?? "voluntario");
-      const vb = ORDEM_VINCULO.indexOf(b.vinculo ?? "voluntario");
-      if (va !== vb) return va - vb;
-      const pa = Number(!!a.foto_url) * 2 + Number(!!a.apresentacao);
-      const pb = Number(!!b.foto_url) * 2 + Number(!!b.apresentacao);
-      return pb - pa || a.nome.localeCompare(b.nome, "pt-BR");
-    });
+  // Agrupada por vínculo (pós-graduação primeiro) e, dentro de cada grupo,
+  // em ordem aleatória a cada visita — sem sempre as mesmas pessoas no topo.
+  const bolsistas = pessoas.filter((p) => p.papel === "bolsista");
+  const equipe = ORDEM_VINCULO.flatMap((v) =>
+    embaralhar(bolsistas.filter((p) => (p.vinculo ?? "voluntario") === v))
+  );
   const posGraduacao = equipe.filter((p) => p.vinculo === "mestrado" || p.vinculo === "doutorado").length;
   // Mosaico da abertura: quem tem foto primeiro, completando com as
   // iniciais coloridas enquanto a equipe ainda não subiu as fotos.
-  const mosaico = [...pessoas.filter((p) => p.foto_url), ...pessoas.filter((p) => !p.foto_url)].slice(0, 5);
+  const mosaico = [
+    ...embaralhar(pessoas.filter((p) => p.foto_url)),
+    ...embaralhar(pessoas.filter((p) => !p.foto_url)),
+  ].slice(0, 5);
   const euSemPerfil = pessoas.find((p) => p.id === eu && (!p.foto_url || !p.apresentacao));
 
   return (

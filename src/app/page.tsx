@@ -5,6 +5,7 @@ import { getUsuarioAtual } from "@/lib/supabase/profile";
 import { IlustracaoRedox, varianteNoticia } from "@/components/IlustracaoRedox";
 import { Avatar } from "@/components/Avatar";
 import { LinksContato } from "@/components/Contato";
+import { embaralhar } from "@/lib/embaralhar";
 import { carregarPessoasPublicas, rotuloVinculo, type PessoaPublica } from "@/lib/vinculo";
 
 type Noticia = {
@@ -115,7 +116,9 @@ export default async function Home() {
   }
 
   const [destaque, ...demais] = noticias;
-  const bolsistas = pessoas.filter((p) => p.papel === "bolsista");
+  // Ordem aleatória a cada visita: o quadro da equipe não mostra sempre as
+  // mesmas pessoas no topo da rolagem.
+  const bolsistas = embaralhar(pessoas.filter((p) => p.papel === "bolsista"));
   const orientadora = pessoas.find((p) => p.papel === "orientador");
 
   return (
