@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/Badge";
 export function CartaoTeste({ t, destaque = false }: { t: MeuTeste; destaque?: boolean }) {
   const pct = t.total > 0 ? Math.round((t.confirmados / t.total) * 100) : 0;
   const acao =
-    t.papel === "responsavel" && !t.encerrado
+    !t.encerrado
       ? t.confirmados > 0
         ? "Continuar registro"
         : "Começar"
@@ -36,6 +36,22 @@ export function CartaoTeste({ t, destaque = false }: { t: MeuTeste; destaque?: b
           <Badge tom="sucesso">concluído</Badge>
         ) : null}
       </div>
+      <p className="mt-2 text-xs text-ink-soft">
+        {t.colegas.length === 0 ? (
+          "Só você neste teste"
+        ) : (
+          <>
+            Com{" "}
+            {t.colegas.map((c, i) => (
+              <span key={c.nome + i}>
+                {i > 0 && (i === t.colegas.length - 1 ? " e " : ", ")}
+                <span className="text-ink">{c.nome.trim()}</span>
+                {c.papel === "responsavel" ? " (responsável)" : ""}
+              </span>
+            ))}
+          </>
+        )}
+      </p>
       <div className="mt-3 flex items-center gap-2">
         <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-rule">
           <div

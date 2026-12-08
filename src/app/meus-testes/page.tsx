@@ -6,6 +6,8 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Abas } from "@/components/ui/Abas";
 import { CartaoTeste } from "@/components/testes/CartaoTeste";
+import { createClient } from "@/lib/supabase/server";
+import TrocasTeste, { type TrocaLinha } from "./TrocasTeste";
 
 function Grade({ itens, vazio }: { itens: MeuTeste[]; vazio: string }) {
   if (itens.length === 0) {
@@ -51,16 +53,22 @@ export default async function MeusTestes({
   if (!usuario) redirect("/login");
   const { aba } = await searchParams;
 
-  const itens = await carregarMeusTestes(usuario.id);
+  const supabase = await createClient();
+  const [itens, { data: trocasRaw }] = await Promise.all([
+    carregarMeusTestes(usuario.id),
+    supabase.rpc("minhas_trocas"),
+  ]);
+  const trocas = (trocasRaw ?? []) as TrocaLinha[];
   const abertos = itens.filter((t) => !t.encerrado && t.status !== "concluido");
   const concluidos = itens.filter((t) => t.encerrado || t.status === "concluido");
+  const recebidas = (trocas ?? []).filter((t) => !t.enviada && t.status === "pendente").length;
 
   return (
     <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
       <PageHeader
         eyebrow="Bancada"
         titulo="Meus testes"
-        descricao="Testes designados a você (como responsável ou ajudante), de todos os projetos, com quantos ratos já foram confirmados."
+        descricao="Testes designados a você (como responsável ou ajudante), de todos os projetos, com quem faz cada um com você e quantos ratos já foram confirmados. Na aba Trocas, dá para trocar um teste com outra pessoa do projeto."
       />
 
       {itens.length === 0 ? (
@@ -72,7 +80,7 @@ export default async function MeusTestes({
       ) : (
         <Abas
           className="mt-6"
-          inicial={aba ?? (abertos.length > 0 ? "abertos" : "concluidos")}
+          inicial={aba ?? (recebidas > 0 ? "trocas" : abertos.length > 0 ? "abertos" : "concluidos")}
           abas={[
             {
               id: "abertos",
@@ -85,6 +93,23 @@ export default async function MeusTestes({
               rotulo: "Concluídos",
               indicador: concluidos.length,
               conteudo: <Grade itens={concluidos} vazio="Nenhum teste concluído ainda." />,
+            },
+            {
+              id: "trocas",
+              rotulo: "Trocas",
+              indicador: recebidas > 0 ? recebidas : undefined,
+              conteudo: (
+                <TrocasTeste
+                  meusTestes={abertos
+                    .filter((t) => !t.encerrado)
+                    .map((t) => ({
+                      id: t.id,
+                      rotulo: `${t.titulo} — ${t.tecido}${t.leva ? ` · Leva ${t.leva}` : ""}`,
+                      projetoNome: t.projetoNome,
+                    }))}
+                  trocas={trocas ?? []}
+                />
+              ),
             },
             {
               id: "todos",

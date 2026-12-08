@@ -51,6 +51,15 @@ type Resultado = {
   confirmado: boolean;
 };
 
+type Repeticao = {
+  rato: string;
+  numero: number;
+  leituras: Record<string, unknown>;
+  valor_calculado: number | null;
+  motivo: string | null;
+  created_at: string;
+};
+
 type PassoRegistro = {
   passo_id: string;
   feito: boolean;
@@ -70,7 +79,7 @@ export default async function PaginaResultado({
   const supabase = await createClient();
   const usuario = await getUsuarioAtual();
 
-  const [{ data: projetoTeste }, { data: projeto }, { data: grupos }, { data: membros }, { data: resultados }, { data: passos }] =
+  const [{ data: projetoTeste }, { data: projeto }, { data: grupos }, { data: membros }, { data: resultados }, { data: passos }, { data: repeticoes }] =
     await Promise.all([
       supabase
         .from("projeto_testes")
@@ -107,6 +116,12 @@ export default async function PaginaResultado({
         .select("passo_id, feito, feito_em, feito_por")
         .eq("projeto_teste_id", testeId)
         .returns<PassoRegistro[]>(),
+      supabase
+        .from("resultados_teste_repeticoes")
+        .select("rato, numero, leituras, valor_calculado, motivo, created_at")
+        .eq("projeto_teste_id", testeId)
+        .order("numero", { ascending: true })
+        .returns<Repeticao[]>(),
     ]);
 
   if (!projetoTeste) notFound();
@@ -313,6 +328,8 @@ export default async function PaginaResultado({
             <Badge tom="info">você é o responsável</Badge>
           ) : souAjudante ? (
             <Badge tom="neutro">ajudante</Badge>
+          ) : souCoautor ? (
+            <Badge tom="info">coautor do projeto</Badge>
           ) : souOrientador ? (
             <Badge tom="roxo">acompanhando</Badge>
           ) : null}
@@ -421,7 +438,9 @@ export default async function PaginaResultado({
                   roster={roster}
                   resultadosExistentes={resultados ?? []}
                   brancoReagenteSalvo={projetoTeste.branco_reagente ?? {}}
-                  podeRegistrar={souResponsavel && !encerrado}
+                  repeticoesExistentes={repeticoes ?? []}
+                  // Responsável, ajudantes e coautores do projeto registram.
+                  podeRegistrar={podeEditar}
                   podeAlterarStatus={podeEditar}
                 />
                 <MetadadosLeitura
