@@ -30,6 +30,8 @@ export type MeuTeste = {
   encerrado: boolean;
   confirmados: number;
   total: number;
+  /** Outras pessoas que executam o mesmo teste (responsável/ajudantes). */
+  colegas: { nome: string; papel: "responsavel" | "ajudante" }[];
   /** Último registro confirmado (ISO), pra ordenar "continue de onde parou". */
   ultimoRegistro: string | null;
 };
@@ -60,7 +62,7 @@ export async function carregarMeusTestes(usuarioId: string): Promise<MeuTeste[]>
 
   const idsTestes = itens.map((i) => i.row.id);
   const idsProjetos = Array.from(new Set(itens.map((i) => i.row.projeto_id)));
-  const [{ data: resultados }, { data: grupos }, destinos] = await Promise.all([
+  const [{ data: resultados }, { data: grupos }, destinos, { data: colegasRaw }] = await Promise.all([
     supabase
       .from("resultados_teste")
       .select("projeto_teste_id, rato, confirmado, created_at")
@@ -76,7 +78,15 @@ export async function carregarMeusTestes(usuarioId: string): Promise<MeuTeste[]>
       .order("created_at", { ascending: true })
       .returns<(GrupoComContagem & { projeto_id: string })[]>(),
     carregarDestinoRatos(supabase, idsProjetos),
+    // Security definer: o RLS esconde os outros ajudantes de quem é ajudante.
+    supabase.rpc("colegas_dos_meus_testes"),
   ]);
+  const colegas = (colegasRaw ?? []) as {
+    projeto_teste_id: string;
+    profile_id: string;
+    nome: string;
+    papel: "responsavel" | "ajudante";
+  }[];
 
   return itens.map(({ row, papel }) => {
     const cat = catalogoTestes.find((c) => c.slug === row.teste_slug);
@@ -111,6 +121,10 @@ export async function carregarMeusTestes(usuarioId: string): Promise<MeuTeste[]>
       status: row.status,
       encerrado: row.encerrado,
       confirmados: doTeste.filter((r) => r.confirmado).length,
+      colegas: colegas
+        .filter((c) => c.projeto_teste_id === row.id)
+        .map((c) => ({ nome: c.nome, papel: c.papel }))
+        .sort((a, b) => (a.papel === b.papel ? a.nome.localeCompare(b.nome) : a.papel === "responsavel" ? -1 : 1)),
       total,
       ultimoRegistro: ultimo ?? row.created_at,
     };

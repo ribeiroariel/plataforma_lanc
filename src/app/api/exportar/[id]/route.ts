@@ -143,6 +143,39 @@ export async function GET(
   const planilhaTidy = XLSX.utils.json_to_sheet(linhasTidy);
   XLSX.utils.book_append_sheet(workbook, planilhaTidy, "R_Tidy");
 
+  // Aba "Repeticoes": amostras lidas de novo (duplicatas). A leitura original
+  // continua nas abas acima; aqui ficam as repetições, numeradas (2, 3, ...),
+  // com o motivo — a decisão de qual usar é feita na análise.
+  const { data: repeticoes } = await supabase
+    .from("resultados_teste_repeticoes")
+    .select("projeto_teste_id, rato, grupo_id, numero, leituras, valor_calculado, motivo")
+    .in(
+      "projeto_teste_id",
+      projetoTestes.map((t) => t.id)
+    );
+  const linhasRep = (repeticoes ?? [])
+    .map((r) => {
+      const teste = projetoTestes.find((t) => t.id === r.projeto_teste_id);
+      const colunas = ((r.leituras as Record<string, unknown> | null)?.colunas ?? {}) as Record<
+        string,
+        unknown
+      >;
+      return {
+        rato: r.rato as string,
+        grupo: nomeGrupo.get(r.grupo_id as string) ?? "",
+        leva: levaDoRato.get(r.rato as string) ?? "",
+        teste: teste ? tituloTeste(teste.teste_slug) : "",
+        repeticao: r.numero as number,
+        ...colunas,
+        valor_calculado: r.valor_calculado as number | null,
+        motivo: (r.motivo as string | null) ?? "",
+      };
+    })
+    .sort((a, b) => a.teste.localeCompare(b.teste) || Number(a.rato) - Number(b.rato) || a.repeticao - b.repeticao);
+  if (linhasRep.length > 0) {
+    XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(linhasRep), "Repeticoes");
+  }
+
   const buffer = XLSX.write(workbook, { type: "buffer", bookType: "xlsx" });
 
   const nomeArquivo = `${projeto.nome.replace(/[^a-zA-Z0-9-_]+/g, "_")}.xlsx`;

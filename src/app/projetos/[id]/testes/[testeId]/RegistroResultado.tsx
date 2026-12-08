@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import {
   CartesianGrid,
   ComposedChart,
@@ -20,6 +20,7 @@ import {
   confirmarBrancoReagente,
   definirStatusTeste,
   fecharRato,
+  salvarRepeticao,
 } from "@/lib/actions/resultados";
 import { INPUT_SM } from "@/lib/estilos";
 import ImportarTecan from "./ImportarTecan";
@@ -39,6 +40,17 @@ type Resultado = {
   confirmado: boolean;
 };
 
+type Repeticao = {
+  rato: string;
+  numero: number;
+  leituras: Record<string, unknown>;
+  valor_calculado: number | null;
+  motivo: string | null;
+  created_at: string;
+};
+
+type RascunhoRepeticao = { cols: Record<string, string>; motivo: string };
+
 type Coluna = { key: string; label: string; absorbancia: boolean };
 
 type Props = {
@@ -50,6 +62,8 @@ type Props = {
   resultadosExistentes: Resultado[];
   /** Branco do reagente já confirmado nesta designação ({ r1, r2, ... }). */
   brancoReagenteSalvo: Record<string, string>;
+  /** Repetições (duplicatas) de amostra já gravadas. */
+  repeticoesExistentes: Repeticao[];
   podeRegistrar: boolean;
   podeAlterarStatus: boolean;
 };
@@ -151,6 +165,7 @@ export default function RegistroResultado({
   roster,
   resultadosExistentes,
   brancoReagenteSalvo,
+  repeticoesExistentes,
   podeRegistrar,
   podeAlterarStatus,
 }: Props) {
@@ -580,6 +595,94 @@ export default function RegistroResultado({
     setConfirmados((prev) => new Set(prev).add(rato));
   }
 
+  // --- Repetições (duplicatas) de amostra ---
+  const [repeticoes, setRepeticoes] = useState<Repeticao[]>(repeticoesExistentes);
+  const [rascunhos, setRascunhos] = useState<Record<string, RascunhoRepeticao>>({});
+  const [salvandoRep, setSalvandoRep] = useState<string | null>(null);
+  const [erroRep, setErroRep] = useState<Record<string, string>>({});
+
+  function abrirRepeticao(rato: string) {
+    setRascunhos((p) => ({ ...p, [rato]: p[rato] ?? { cols: {}, motivo: "" } }));
+    setErroRep((p) => ({ ...p, [rato]: "" }));
+  }
+  function fecharRascunho(rato: string) {
+    setRascunhos((p) => {
+      const novo = { ...p };
+      delete novo[rato];
+      return novo;
+    });
+  }
+  function setCelulaRep(rato: string, key: string, valor: string) {
+    setRascunhos((p) => ({
+      ...p,
+      [rato]: { ...p[rato], cols: { ...p[rato].cols, [key]: valor } },
+    }));
+  }
+
+  async function gravarRepeticao(rato: string) {
+    const rasc = rascunhos[rato];
+    if (!rasc) return;
+    const cols: Record<string, string> = {};
+    for (const c of colunas) {
+      const bruto = rasc.cols[c.key] ?? "";
+      if (c.absorbancia) {
+        const v = absReal(bruto);
+        if (Number.isNaN(v)) {
+          setErroRep((p) => ({ ...p, [rato]: `Preencha "${c.label}" com um número.` }));
+          return;
+        }
+        cols[c.key] = v.toFixed(3);
+      } else {
+        const v = bruto.trim().replace(",", ".") || (c.key === "dil" ? "1" : "");
+        if (v === "" || (c.key === "dil" && !(Number(v) > 0))) {
+          setErroRep((p) => ({ ...p, [rato]: `Preencha "${c.label}".` }));
+          return;
+        }
+        cols[c.key] = v;
+      }
+    }
+    const valorCalc = config.familia === "simples" ? null : valorDoRato(rato, cols);
+    if (valorCalc === null && config.familia !== "simples") {
+      setErroRep((p) => ({
+        ...p,
+        [rato]: "Faltam dados da sessão (curva/controle) para calcular o valor.",
+      }));
+      return;
+    }
+    const r = roster.find((x) => String(x.numero) === rato);
+    if (!r) return;
+
+    setSalvandoRep(rato);
+    const res = await salvarRepeticao({
+      projetoId,
+      projetoTesteId,
+      rato,
+      grupoId: r.grupoId,
+      tipo: config.familia,
+      colunas: cols,
+      sessao: montarSessao(),
+      valorCalculado: valorCalc,
+      motivo: rasc.motivo,
+    });
+    setSalvandoRep(null);
+    if ("erro" in res) {
+      setErroRep((p) => ({ ...p, [rato]: res.erro }));
+      return;
+    }
+    setRepeticoes((p) => [
+      ...p,
+      {
+        rato,
+        numero: res.numero,
+        leituras: { colunas: cols },
+        valor_calculado: valorCalc,
+        motivo: rasc.motivo.trim() || null,
+        created_at: res.criadoEm,
+      },
+    ]);
+    fecharRascunho(rato);
+  }
+
   async function alternarStatus() {
     const novo = status === "concluido" ? "pendente" : "concluido";
     setAlterandoStatus(true);
@@ -800,8 +903,14 @@ export default function RegistroResultado({
               const rato = String(r.numero);
               const valor = valorDoRato(rato);
               const travado = confirmados.has(rato);
+              const repsDoRato = repeticoes.filter((x) => x.rato === rato);
+              const rascunho = rascunhos[rato];
+              // Só faz sentido repetir uma amostra que já tem leitura gravada.
+              const podeRepetir =
+                podeRegistrar && !rascunho && (confirmadas[rato]?.size ?? 0) > 0;
               return (
-                <tr key={rato} className="border-b border-rule/60">
+                <Fragment key={rato}>
+                <tr className="border-b border-rule/60">
                   <td className="py-1.5 pr-3 font-mono text-ink">
                     {r.numero}
                     {travado && <span className="ml-1 text-xs text-sucesso">✓</span>}
@@ -891,8 +1000,113 @@ export default function RegistroResultado({
                       placeholder="—"
                       className={`${INPUT_SM} w-40`}
                     />
+                    {podeRepetir && (
+                      <button
+                        type="button"
+                        onClick={() => abrirRepeticao(rato)}
+                        title="Ler esta amostra de novo e registrar uma repetição (duplicata)"
+                        className="ml-2 whitespace-nowrap text-xs text-signal underline-offset-4 hover:underline"
+                      >
+                        Repetir
+                      </button>
+                    )}
                   </td>
                 </tr>
+                {repsDoRato.map((rep) => {
+                  const cols = (rep.leituras?.colunas ?? {}) as Record<string, unknown>;
+                  return (
+                    <tr
+                      key={`${rato}-rep${rep.numero}`}
+                      className="border-b border-rule/40 bg-paper-raised text-ink-soft"
+                    >
+                      <td className="py-1 pr-3 font-mono text-xs whitespace-nowrap">
+                        ↳ {rato} · rep. {rep.numero}
+                      </td>
+                      {temLevas && <td />}
+                      <td className="py-1 pr-3 text-xs">repetição</td>
+                      {colunas.map((c) => (
+                        <td key={c.key} className="py-1 pr-2 font-mono text-xs tabular-nums">
+                          {cols[c.key] == null ? "—" : String(cols[c.key])}
+                        </td>
+                      ))}
+                      {config.familia !== "simples" && (
+                        <td className="py-1 pr-2 font-mono text-xs tabular-nums">
+                          {fmt(rep.valor_calculado, config.familia === "curva" ? 3 : 4)}
+                        </td>
+                      )}
+                      <td className="py-1 pl-2 text-xs">{rep.motivo ?? "—"}</td>
+                    </tr>
+                  );
+                })}
+                {rascunho && (
+                  <tr className="border-b border-signal/30 bg-signal/[0.04]">
+                    <td className="py-1.5 pr-3 font-mono text-xs whitespace-nowrap text-signal">
+                      ↳ {rato} · rep. {Math.max(1, ...repsDoRato.map((x) => x.numero)) + 1}
+                    </td>
+                    {temLevas && <td />}
+                    <td className="py-1.5 pr-3 text-xs text-ink-soft">nova repetição</td>
+                    {colunas.map((c) => (
+                      <td key={c.key} className="py-1.5 pr-2 align-top">
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          aria-label={`Repetição do rato ${rato}, ${c.label}`}
+                          placeholder={c.key === "dil" ? "1" : undefined}
+                          value={rascunho.cols[c.key] ?? ""}
+                          onChange={(e) => setCelulaRep(rato, c.key, e.target.value)}
+                          onBlur={() => {
+                            if (!c.absorbancia) return;
+                            const v = absReal(rascunho.cols[c.key] ?? "");
+                            if (!Number.isNaN(v)) setCelulaRep(rato, c.key, v.toFixed(3));
+                          }}
+                          className={`${INPUT_SM} w-20`}
+                        />
+                      </td>
+                    ))}
+                    {config.familia !== "simples" && (
+                      <td className="py-1.5 pr-2 font-mono text-xs tabular-nums text-ink">
+                        {colunas.every((c) => (rascunho.cols[c.key] ?? "").trim() !== "" || c.key === "dil")
+                          ? fmt(valorDoRato(rato, rascunho.cols), config.familia === "curva" ? 3 : 4)
+                          : "—"}
+                      </td>
+                    )}
+                    <td className="py-1.5 pl-2 align-top">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <input
+                          type="text"
+                          value={rascunho.motivo}
+                          onChange={(e) =>
+                            setRascunhos((p) => ({
+                              ...p,
+                              [rato]: { ...p[rato], motivo: e.target.value },
+                            }))
+                          }
+                          placeholder="motivo (ex.: leitura instável)"
+                          className={`${INPUT_SM} w-44`}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => gravarRepeticao(rato)}
+                          disabled={salvandoRep === rato}
+                          className="rounded border border-signal px-2 py-0.5 text-xs text-signal hover:bg-signal/10 disabled:opacity-50"
+                        >
+                          {salvandoRep === rato ? "Salvando..." : "Gravar repetição"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => fecharRascunho(rato)}
+                          className="text-xs text-ink-soft hover:underline"
+                        >
+                          Cancelar
+                        </button>
+                      </div>
+                      {erroRep[rato] && (
+                        <span className="mt-0.5 block text-[11px] text-alerta">{erroRep[rato]}</span>
+                      )}
+                    </td>
+                  </tr>
+                )}
+                </Fragment>
               );
             })}
           </tbody>

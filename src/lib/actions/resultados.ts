@@ -9,6 +9,7 @@ import {
   type Aparelho,
   type Recipiente,
 } from "@/lib/recipientes";
+import { procedimentoDoSlug } from "@/lib/procedimentos";
 
 // Preparação do teste, escolhida antes de começar: aparelho de leitura e
 // recipiente. O recipiente tem um fator de volume que escala as calculadoras de
@@ -368,6 +369,55 @@ export async function fecharRato(dados: {
   return { sucesso: true };
 }
 
+// Repetição (duplicata) de uma amostra: quando a leitura deu muito errado e a
+// amostra foi lida de novo. Gravada inteira de uma vez, numerada (2, 3, ...) e
+// imutável. A leitura original continua sendo o valor principal do rato.
+export async function salvarRepeticao(dados: {
+  projetoId: string;
+  projetoTesteId: string;
+  rato: string;
+  grupoId: string;
+  tipo: string;
+  colunas: Record<string, string>;
+  sessao: Record<string, unknown>;
+  valorCalculado: number | null;
+  motivo: string;
+}): Promise<{ erro: string } | { sucesso: true; numero: number; criadoEm: string }> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { erro: "Você precisa estar logado." };
+
+  const { data: existentes } = await supabase
+    .from("resultados_teste_repeticoes")
+    .select("numero")
+    .eq("projeto_teste_id", dados.projetoTesteId)
+    .eq("rato", dados.rato);
+  const numero = Math.max(1, ...(existentes ?? []).map((e) => e.numero as number)) + 1;
+
+  const { data, error } = await supabase
+    .from("resultados_teste_repeticoes")
+    .insert({
+      projeto_teste_id: dados.projetoTesteId,
+      rato: dados.rato,
+      grupo_id: dados.grupoId,
+      numero,
+      leituras: { tipo: dados.tipo, colunas: dados.colunas, sessao: dados.sessao },
+      valor_calculado: dados.valorCalculado,
+      motivo: dados.motivo.trim() || null,
+      registrado_por: user.id,
+    })
+    .select("created_at")
+    .single();
+  if (error) {
+    return { erro: "Não foi possível salvar a repetição: " + error.message };
+  }
+
+  revalidatePath(`/projetos/${dados.projetoId}/testes/${dados.projetoTesteId}`);
+  return { sucesso: true, numero, criadoEm: data.created_at as string };
+}
+
 // Confirma o branco do reagente da sessão (tubo sem amostra) — uma leitura só
 // (a duplicata da bancada não é registrada). Guardado em
 // projeto_testes.branco_reagente como { abs: "0.045" }. Mesma regra das células
@@ -430,10 +480,43 @@ export async function encerrarTeste(
 
   const { data: pt } = await supabase
     .from("projeto_testes")
-    .select("encerrado")
+    .select("encerrado, teste_slug")
     .eq("id", projetoTesteId)
     .maybeSingle();
-  if (pt?.encerrado) return { erro: "Este teste já está encerrado." };
+  if (!pt) return { erro: "Teste não encontrado." };
+  if (pt.encerrado) return { erro: "Este teste já está encerrado." };
+
+  // Ao encerrar, todo o checklist do procedimento fica marcado como feito.
+  // Tem de ser ANTES de marcar o teste como encerrado: depois disso o banco
+  // bloqueia gravações em projeto_teste_passos. Passos já marcados mantêm quem
+  // e quando marcou; só os que faltavam entram agora, em nome de quem encerrou.
+  const passos = procedimentoDoSlug(pt.teste_slug) ?? [];
+  if (passos.length > 0) {
+    const { data: jaFeitos } = await supabase
+      .from("projeto_teste_passos")
+      .select("passo_id")
+      .eq("projeto_teste_id", projetoTesteId)
+      .eq("feito", true);
+    const feitos = new Set((jaFeitos ?? []).map((p) => p.passo_id));
+    const agora = new Date().toISOString();
+    const faltando = passos
+      .filter((p) => !feitos.has(p.id))
+      .map((p) => ({
+        projeto_teste_id: projetoTesteId,
+        passo_id: p.id,
+        feito: true,
+        feito_por: user.id,
+        feito_em: agora,
+      }));
+    if (faltando.length > 0) {
+      const { error: erroPassos } = await supabase
+        .from("projeto_teste_passos")
+        .upsert(faltando, { onConflict: "projeto_teste_id,passo_id" });
+      if (erroPassos) {
+        return { erro: "Não foi possível fechar o procedimento: " + erroPassos.message };
+      }
+    }
+  }
 
   const { error } = await supabase
     .from("projeto_testes")
