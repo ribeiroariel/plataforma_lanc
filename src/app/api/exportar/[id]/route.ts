@@ -4,10 +4,12 @@ import * as XLSX from "xlsx";
 import { createClient } from "@/lib/supabase/server";
 import { testes as catalogoTestes } from "@/lib/testes";
 import { gerarRoster, type GrupoComContagem } from "@/lib/roster";
+import { carregarRefacoes } from "@/lib/refacao";
 
 type ProjetoTeste = {
   id: string;
   teste_slug: string;
+  leva: number | null;
   branco_reagente: Record<string, string> | null;
 };
 type Resultado = {
@@ -59,7 +61,7 @@ export async function GET(
         .returns<GrupoComContagem[]>(),
       supabase
         .from("projeto_testes")
-        .select("id, teste_slug, branco_reagente")
+        .select("id, teste_slug, leva, branco_reagente")
         .eq("projeto_id", projetoId)
         .returns<ProjetoTeste[]>(),
     ]);
@@ -87,6 +89,24 @@ export async function GET(
   const levaDoRato = new Map(roster.map((r) => [String(r.numero), r.leva]));
   const tituloTeste = (slug: string) =>
     catalogoTestes.find((t) => t.slug === slug)?.titulo ?? slug;
+
+  // Refações (nova rodada de um teste): a aba de cada uma leva "R1", "R2"...
+  // e, no R_Tidy, o valor da refação mais recente substitui o do original.
+  const refacoes = await carregarRefacoes(
+    supabase,
+    projetoTestes.map((t) => t.id)
+  );
+  const nomesUsados = new Set<string>();
+  function nomeUnico(base: string) {
+    const limpo = base.replace(/[[\]*/\\?:]/g, "").slice(0, 31) || "Teste";
+    let nome = limpo;
+    for (let i = 2; nomesUsados.has(nome.toLowerCase()); i++) {
+      const suf = ` (${i})`;
+      nome = limpo.slice(0, 31 - suf.length) + suf;
+    }
+    nomesUsados.add(nome.toLowerCase());
+    return nome;
+  }
 
   const workbook = XLSX.utils.book_new();
 
@@ -119,16 +139,29 @@ export async function GET(
 
     if (linhas.length === 0) continue;
 
-    const nomeAba = tituloTeste(pt.teste_slug).slice(0, 31).replace(/[[\]*/\\?:]/g, "");
+    const rf = refacoes.get(pt.id);
+    const sufixo = (pt.leva ? ` L${pt.leva}` : "") + (rf ? ` R${rf.numero}` : "");
+    const nomeAba = nomeUnico(tituloTeste(pt.teste_slug).slice(0, 31 - sufixo.length) + sufixo);
     const planilha = XLSX.utils.json_to_sheet(linhas);
-    XLSX.utils.book_append_sheet(workbook, planilha, nomeAba || pt.teste_slug);
+    XLSX.utils.book_append_sheet(workbook, planilha, nomeAba);
   }
 
   // Aba "R_Tidy": formato longo (rato, grupo, teste, valor) — pronto pra
   // ler no R, juntando todos os testes do projeto numa tabela só.
-  const linhasTidy = (resultados ?? [])
-    .filter((r) => r.valor_calculado !== null)
-    .map((r) => {
+  // Amostra refeita: fica só o valor da rodada mais recente (coluna
+  // "rodada": 0 = teste original, 1 = refação 1, ...).
+  const escolhido = new Map<string, { r: Resultado; rodada: number }>();
+  for (const r of resultados ?? []) {
+    if (r.valor_calculado === null) continue;
+    const rf = refacoes.get(r.projeto_teste_id);
+    const raiz = rf?.refazTesteId ?? r.projeto_teste_id;
+    const rodada = rf?.numero ?? 0;
+    const k = `${raiz}|${r.rato}`;
+    const atual = escolhido.get(k);
+    if (!atual || rodada > atual.rodada) escolhido.set(k, { r, rodada });
+  }
+  const linhasTidy = Array.from(escolhido.values())
+    .map(({ r, rodada }) => {
       const teste = projetoTestes.find((t) => t.id === r.projeto_teste_id);
       return {
         rato: r.rato,
@@ -136,6 +169,7 @@ export async function GET(
         leva: levaDoRato.get(r.rato) ?? "",
         teste: teste ? tituloTeste(teste.teste_slug) : "",
         valor: r.valor_calculado,
+        rodada,
       };
     })
     .sort((a, b) => Number(a.rato) - Number(b.rato));

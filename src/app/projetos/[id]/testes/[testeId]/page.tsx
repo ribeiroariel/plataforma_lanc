@@ -22,6 +22,10 @@ import { Badge } from "@/components/ui/Badge";
 import { calcularRatosEfetivos, carregarDestinoRatos } from "@/lib/ratosEfetivos";
 import { AmostrasDoDiaProvider } from "./AmostrasDoDia";
 import CronometroTeste from "./CronometroTeste";
+import type { ControleSessao } from "@/lib/actions/resultados";
+import { AvisoCadeiaFria } from "@/components/AvisoCadeiaFria";
+import RefazerTeste, { type AmostraRefazer } from "./RefazerTeste";
+import { carregarRefacoes, filtrarRosterRefacao, listarRefacoesDe, resumirRatos } from "@/lib/refacao";
 
 type ProjetoTeste = {
   id: string;
@@ -156,9 +160,30 @@ export default async function PaginaResultado({
   const rosterCompleto = gerarRoster(grupos ?? [], projeto?.numero_levas ?? 1);
   // Se o teste foi designado para uma leva específica, o registro só mostra
   // os ratos daquela leva. Sem leva definida, mostra todos.
-  const rosterPrevisto = projetoTeste.leva
-    ? rosterCompleto.filter((r) => r.leva === projetoTeste.leva)
-    : rosterCompleto;
+  // Refação parcial: só os ratos escolhidos ao refazer (ver src/lib/refacao.ts).
+  const refacao = (await carregarRefacoes(supabase, [projetoTeste.id])).get(projetoTeste.id) ?? null;
+  // Controles repetidos da sessão (SOD/CAT). Consulta à parte: se a migração
+  // ainda não rodou, a coluna não existe e a lista fica vazia.
+  const { data: ctrlRow, error: erroCtrl } = await supabase
+    .from("projeto_testes")
+    .select("controles_sessao, controle_intervalo")
+    .eq("id", projetoTeste.id)
+    .maybeSingle();
+  const controlesSalvos = (
+    !erroCtrl && Array.isArray((ctrlRow as { controles_sessao?: unknown } | null)?.controles_sessao)
+      ? (ctrlRow as { controles_sessao: unknown[] }).controles_sessao
+      : []
+  ) as ControleSessao[];
+  const intervaloControle =
+    !erroCtrl && typeof (ctrlRow as { controle_intervalo?: unknown } | null)?.controle_intervalo === "number"
+      ? (ctrlRow as { controle_intervalo: number }).controle_intervalo
+      : null;
+  const rosterPrevisto = filtrarRosterRefacao(
+    projetoTeste.leva
+      ? rosterCompleto.filter((r) => r.leva === projetoTeste.leva)
+      : rosterCompleto,
+    refacao
+  );
 
   // Cruza com biotério (mortes por caixa) e sacrifício (quem não sobreviveu,
   // tecido que não foi coletado): o teste só lista e conta quem de fato tem
@@ -167,7 +192,9 @@ export default async function PaginaResultado({
   const efetivos = calcularRatosEfetivos({
     roster: rosterPrevisto,
     tecido: teste?.tecido ?? null,
-    caixas: destinos?.caixas ?? [],
+    // Refação parcial: os ratos foram escolhidos um a um, então mortes do
+    // biotério sem número não descontam nada aqui.
+    caixas: refacao?.ratos ? [] : destinos?.caixas ?? [],
     sacrificio: destinos?.sacrificio ?? [],
     comResultado: new Set((resultados ?? []).map((r) => r.rato)),
   });
@@ -280,6 +307,43 @@ export default async function PaginaResultado({
   const minutosTeste = (execucoes ?? [])
     .filter((e) => e.fim)
     .reduce((soma, e) => soma + (new Date(e.fim!).getTime() - new Date(e.inicio).getTime()) / 60000, 0);
+  // --- Refação: ligação com o teste original / refações já criadas ---
+  const [refacoes, testeOriginal] = await Promise.all([
+    refacao ? Promise.resolve([]) : listarRefacoesDe(supabase, projetoTeste.id),
+    refacao
+      ? supabase
+          .from("projeto_testes")
+          .select("id, encerrado")
+          .eq("id", refacao.refazTesteId)
+          .maybeSingle()
+          .then((r) => r.data as { id: string; encerrado: boolean } | null)
+      : Promise.resolve(null),
+  ]);
+  const podeRefazer = souResponsavel || souCoautor || souAjudante || souOrientador;
+  let pessoasProjeto: { id: string; nome: string }[] = [];
+  if (podeRefazer) {
+    const ids = Array.from(
+      new Set([...(membros ?? []).map((m) => m.profile_id), projetoTeste.responsavel_id, usuario?.id ?? ""].filter(Boolean))
+    );
+    const { data: perfis } = await supabase.from("profiles").select("id, nome").in("id", ids);
+    pessoasProjeto = ((perfis ?? []) as { id: string; nome: string }[]).sort((a, b) => a.nome.localeCompare(b.nome));
+  }
+  const porRato = new Map((resultados ?? []).map((r) => [r.rato, r]));
+  const amostrasRefazer: AmostraRefazer[] = roster.map((r) => {
+    const res = porRato.get(String(r.numero));
+    return {
+      rato: String(r.numero),
+      grupoId: r.grupoId,
+      grupoNome: r.grupoNome,
+      valor: res?.valor_calculado ?? null,
+      dentroDoPadrao: res?.dentro_do_padrao ?? null,
+      observacoes: res?.observacoes ?? null,
+    };
+  });
+  const tituloCompleto =
+    (teste ? `${tituloSemTecido(teste.titulo, teste.tecido)} — ${nomeTecido(teste.tecido)}` : projetoTeste.teste_slug) +
+    (projetoTeste.leva ? ` · Leva ${projetoTeste.leva}` : "");
+
   const minhaAberta = (abertasMinhas ?? []).find((e) => e.projeto_teste_id === projetoTeste.id) ?? null;
   const outroAberto = (abertasMinhas ?? []).some((e) => e.projeto_teste_id !== projetoTeste.id);
 
@@ -336,6 +400,66 @@ export default async function PaginaResultado({
         </div>
         </div>
       </header>
+
+      {refacao && (
+        <div className="mt-4 rounded border border-absorbance/40 bg-absorbance/[0.05] p-3 text-sm text-ink-soft">
+          <p className="text-ink">
+            <strong>Refação {refacao.numero}</strong>{" "}
+            {refacao.ratos
+              ? `de ${refacao.ratos.length} amostra${refacao.ratos.length === 1 ? "" : "s"} (${resumirRatos(refacao.ratos)})`
+              : "do teste inteiro"}
+            {testeOriginal && (
+              <>
+                {" "}·{" "}
+                <Link
+                  href={`/projetos/${projetoId}/testes/${testeOriginal.id}`}
+                  className="text-absorbance underline-offset-4 hover:underline"
+                >
+                  ver o teste original
+                </Link>
+              </>
+            )}
+          </p>
+          {refacao.motivo && <p className="mt-1">Motivo: {refacao.motivo}</p>}
+        </div>
+      )}
+      {refacoes.length > 0 && (
+        <div className="mt-4 rounded border border-reagent/40 bg-reagent/[0.06] p-3 text-sm text-ink-soft">
+          <p className="text-ink">
+            <strong>Este teste foi refeito.</strong> Na exportação para o R, o valor da refação mais
+            recente substitui o daqui nas amostras refeitas.
+          </p>
+          <ul className="mt-1 space-y-0.5">
+            {refacoes.map((r) => (
+              <li key={r.id}>
+                <Link
+                  href={`/projetos/${projetoId}/testes/${r.id}`}
+                  className="text-absorbance underline-offset-4 hover:underline"
+                >
+                  Refação {r.numero}
+                </Link>{" "}
+                — {r.ratos ? `${r.ratos.length} amostra${r.ratos.length === 1 ? "" : "s"} (${resumirRatos(r.ratos)})` : "teste inteiro"}
+                {r.encerrado ? " · encerrada" : " · em andamento"}
+                {r.motivo ? ` · ${r.motivo}` : ""}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {podeRefazer && usuario && roster.length > 0 && (
+        <div className="mt-4">
+          <RefazerTeste
+            projetoId={projetoId}
+            origemId={projetoTeste.id}
+            tituloTeste={tituloCompleto}
+            unidade={config.unidadeResultado}
+            amostras={amostrasRefazer}
+            pessoas={pessoasProjeto}
+            usuarioId={usuario.id}
+            temPreparo={preparado}
+          />
+        </div>
+      )}
 
       {/* Painel de progresso — onde o teste está, de relance. */}
       <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -397,6 +521,8 @@ export default async function PaginaResultado({
             feita: procedimentoFeito,
             indicador: totalPassos > 0 ? `${passosFeitos}/${totalPassos}` : undefined,
             conteudo: (
+              <>
+              <AvisoCadeiaFria slug={projetoTeste.teste_slug} className="mb-5" />
               <ChecklistProcedimento
                 projetoId={projetoId}
                 projetoTesteId={projetoTeste.id}
@@ -404,6 +530,7 @@ export default async function PaginaResultado({
                 estado={estadoPassos}
                 podeMarcar={podeEditar}
               />
+              </>
             ),
           },
           {
@@ -439,6 +566,11 @@ export default async function PaginaResultado({
                   resultadosExistentes={resultados ?? []}
                   brancoReagenteSalvo={projetoTeste.branco_reagente ?? {}}
                   repeticoesExistentes={repeticoes ?? []}
+                  controlesSalvos={controlesSalvos}
+                  intervaloControleSalvo={intervaloControle}
+                  // Quem decide a cada quantas amostras o controle é repetido:
+                  // o dono do teste (responsável) ou um coautor.
+                  podeDefinirIntervalo={(souResponsavel || souCoautor) && !encerrado}
                   // Responsável, ajudantes e coautores do projeto registram.
                   podeRegistrar={podeEditar}
                   podeAlterarStatus={podeEditar}

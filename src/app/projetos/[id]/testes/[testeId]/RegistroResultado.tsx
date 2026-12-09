@@ -21,6 +21,9 @@ import {
   definirStatusTeste,
   fecharRato,
   salvarRepeticao,
+  salvarControlesSessao,
+  salvarIntervaloControle,
+  type ControleSessao,
 } from "@/lib/actions/resultados";
 import { INPUT_SM } from "@/lib/estilos";
 import { useRouter } from "next/navigation";
@@ -67,6 +70,11 @@ type Props = {
   brancoReagenteSalvo: Record<string, string>;
   /** Repetições (duplicatas) de amostra já gravadas. */
   repeticoesExistentes: Repeticao[];
+  /** Controles da sessão já gravados (SOD/CAT), na ordem em que foram lidos. */
+  controlesSalvos?: ControleSessao[];
+  /** A cada quantas amostras repetir o controle (definido pelo dono do teste). */
+  intervaloControleSalvo?: number | null;
+  podeDefinirIntervalo?: boolean;
   podeRegistrar: boolean;
   podeAlterarStatus: boolean;
 };
@@ -169,6 +177,9 @@ export default function RegistroResultado({
   resultadosExistentes,
   brancoReagenteSalvo,
   repeticoesExistentes,
+  controlesSalvos = [],
+  intervaloControleSalvo = null,
+  podeDefinirIntervalo = false,
   podeRegistrar,
   podeAlterarStatus,
 }: Props) {
@@ -251,12 +262,55 @@ export default function RegistroResultado({
           Object.entries(o as Record<string, unknown>).map(([k, v]) => [k, v == null ? "" : String(v)])
         )
       : {};
-  const [qcCat, setQcCat] = useState(() =>
-    typeof sessaoSalva.qc_h2o2 === "number" ? sessaoSalva.qc_h2o2.toFixed(3) : ""
-  );
-  const [controleSod, setControleSod] = useState<Record<string, string>>(() =>
-    paraTexto(sessaoSalva.controle)
-  );
+  // Controles repetidos ao longo da sessão (SOD/CAT): lista gravada em
+  // projeto_testes.controles_sessao. O último é o que está valendo; cada rato
+  // guarda o número do controle com que foi calculado. Testes antigos (antes
+  // da lista) têm o controle só dentro da sessão dos ratos: vira o controle 1.
+  const usaControles = config.familia === "sod" || config.familia === "cat";
+  const [controles, setControles] = useState<ControleSessao[]>(() => {
+    if (controlesSalvos.length > 0) return controlesSalvos;
+    if (config.familia === "sod" && sessaoSalva.controle) {
+      const leit = paraTexto(sessaoSalva.controle);
+      const v = typeof sessaoSalva.controle_slope_min === "number" ? sessaoSalva.controle_slope_min : null;
+      return [{ n: 1, leituras: leit, valor: v, ok: v === null || !config.qc ? null : v >= config.qc.min && v <= config.qc.max, lido_em: "" }];
+    }
+    if (config.familia === "cat" && typeof sessaoSalva.qc_h2o2 === "number") {
+      const v = sessaoSalva.qc_h2o2;
+      return [{ n: 1, leituras: { abs: v.toFixed(3) }, valor: v, ok: !config.qc ? null : v >= config.qc.min && v <= config.qc.max, lido_em: "" }];
+    }
+    return [];
+  });
+  const ativo = controles.length > 0 ? controles[controles.length - 1] : null;
+  // Rascunho do PRÓXIMO controle (ainda não gravado).
+  const [qcCat, setQcCat] = useState("");
+  const [controleSod, setControleSod] = useState<Record<string, string>>({});
+  const [gravandoCtrl, setGravandoCtrl] = useState(false);
+  const [erroCtrl, setErroCtrl] = useState<string | null>(null);
+  const [intervaloCtrl, setIntervaloCtrl] = useState(intervaloControleSalvo ?? 10);
+  const [intervaloMsg, setIntervaloMsg] = useState<string | null>(null);
+  async function mudarIntervalo(n: number) {
+    const anterior = intervaloCtrl;
+    setIntervaloCtrl(n);
+    setIntervaloMsg(null);
+    const r = await salvarIntervaloControle({ projetoId, projetoTesteId, intervalo: n });
+    if ("erro" in r) {
+      setIntervaloCtrl(anterior);
+      setIntervaloMsg(r.erro);
+    } else setIntervaloMsg("Salvo — vale para todos que registram este teste.");
+  }
+  // Controle usado por cada rato já fechado: número e valor.
+  const [ctrlDoRato, setCtrlDoRato] = useState<Record<string, { n: number; valor: number | null }>>(() => {
+    const m: Record<string, { n: number; valor: number | null }> = {};
+    for (const r of resultadosExistentes) {
+      if (!r.confirmado) continue;
+      const se = (r.leituras?.sessao ?? {}) as Record<string, unknown>;
+      const n = typeof se.controle_n === "number" ? se.controle_n : typeof se.qc_n === "number" ? se.qc_n : 1;
+      const valor =
+        typeof se.controle_slope_min === "number" ? se.controle_slope_min : typeof se.qc_h2o2 === "number" ? se.qc_h2o2 : null;
+      if (valor !== null || usaControles) m[r.rato] = { n, valor };
+    }
+    return m;
+  });
   const [curva, setCurva] = useState<Record<string, string>>(() => paraTexto(sessaoSalva.curva));
   const [fechando, setFechando] = useState<string | null>(null);
 
@@ -348,24 +402,82 @@ export default function RegistroResultado({
   }
 
   // --- QC de sessão ---
-  const qcCatOk = useMemo(() => {
-    if (config.familia !== "cat" || !config.qc) return null;
-    const v = absReal(qcCat);
-    if (Number.isNaN(v)) return null;
-    return v >= config.qc.min && v <= config.qc.max;
-  }, [qcCat, config]);
+  const qcCatOk = config.familia === "cat" ? ativo?.ok ?? null : null;
+  const controleSodSlopeMin = config.familia === "sod" ? ativo?.valor ?? null : null;
+  const qcSodOk = config.familia === "sod" ? ativo?.ok ?? null : null;
 
-  const controleSodSlopeMin = useMemo(() => {
-    if (config.familia !== "sod") return null;
-    return slopeMinLinha(TEMPOS_SOD, controleSod);
-  }, [controleSod, config.familia]);
+  // Prévia do controle que está sendo digitado (rascunho).
+  const valorRascunhoCtrl = useMemo(() => {
+    if (config.familia === "sod") return slopeMinLinha(TEMPOS_SOD, controleSod);
+    if (config.familia === "cat") {
+      const v = absReal(qcCat);
+      return Number.isNaN(v) ? null : v;
+    }
+    return null;
+  }, [config.familia, controleSod, qcCat]);
+  const okRascunhoCtrl =
+    valorRascunhoCtrl === null || !config.qc
+      ? null
+      : valorRascunhoCtrl >= config.qc.min && valorRascunhoCtrl <= config.qc.max;
 
-  const qcSodOk = useMemo(() => {
-    if (!config.qc || controleSodSlopeMin === null) return null;
-    return (
-      controleSodSlopeMin >= config.qc.min && controleSodSlopeMin <= config.qc.max
-    );
-  }, [controleSodSlopeMin, config.qc]);
+  const usadosPorControle = useMemo(() => {
+    const m = new Map<number, number>();
+    for (const c of Object.values(ctrlDoRato)) m.set(c.n, (m.get(c.n) ?? 0) + 1);
+    return m;
+  }, [ctrlDoRato]);
+  const usadosComAtivo = ativo ? usadosPorControle.get(ativo.n) ?? 0 : 0;
+  const pendentesTabela = roster.filter((r) => !confirmados.has(String(r.numero))).length;
+  const hora = (iso: string) =>
+    iso ? new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "";
+
+  async function gravarControle() {
+    setErroCtrl(null);
+    if (valorRascunhoCtrl === null) {
+      setErroCtrl(config.familia === "sod" ? "Preencha as 5 leituras do controle." : "Preencha a absorbância do meio.");
+      return;
+    }
+    const leituras =
+      config.familia === "sod"
+        ? Object.fromEntries(TEMPOS_SOD.map((t) => [`t${t}`, absReal(controleSod[`t${t}`] ?? "").toFixed(3)]))
+        : { abs: valorRascunhoCtrl.toFixed(3) };
+    const novo: ControleSessao = {
+      n: (ativo?.n ?? 0) + 1,
+      leituras,
+      valor: valorRascunhoCtrl,
+      ok: okRascunhoCtrl,
+      lido_em: new Date().toISOString(),
+    };
+    const lista = [...controles, novo];
+    setGravandoCtrl(true);
+    const r = await salvarControlesSessao({ projetoId, projetoTesteId, controles: lista });
+    setGravandoCtrl(false);
+    if ("erro" in r && !r.erro.startsWith("Falta rodar")) {
+      setErroCtrl(r.erro);
+      return;
+    }
+    // Sem a migração, o controle vale só nesta tela (cada rato ainda guarda o
+    // controle usado na própria sessão) — avisa, mas não trava o registro.
+    if ("erro" in r) setErroCtrl(r.erro + " O controle vale nesta tela, mas a lista não fica salva.");
+    setControles(lista);
+    setControleSod({});
+    setQcCat("");
+  }
+
+  async function removerUltimoControle() {
+    if (!ativo || usadosComAtivo > 0) return;
+    setErroCtrl(null);
+    const lista = controles.slice(0, -1);
+    setGravandoCtrl(true);
+    const r = await salvarControlesSessao({ projetoId, projetoTesteId, controles: lista });
+    setGravandoCtrl(false);
+    if ("erro" in r) {
+      setErroCtrl(r.erro);
+      return;
+    }
+    setControleSod(config.familia === "sod" ? ativo.leituras : {});
+    setQcCat(config.familia === "cat" ? ativo.leituras.abs ?? "" : "");
+    setControles(lista);
+  }
 
   const regressaoCurva = useMemo(() => {
     if (config.familia !== "curva") return null;
@@ -402,9 +514,10 @@ export default function RegistroResultado({
     }
     if (config.familia === "sod") {
       const s = slopeMinLinha(TEMPOS_SOD, linha);
-      if (s === null || !controleSodSlopeMin || controleSodSlopeMin <= 0)
-        return null;
-      return (1 - s / controleSodSlopeMin) * 100;
+      // Rato já fechado: usa o controle do bloco dele, não o mais novo.
+      const ctrl = ctrlDoRato[rato]?.valor ?? controleSodSlopeMin;
+      if (s === null || !ctrl || ctrl <= 0) return null;
+      return (1 - s / ctrl) * 100;
     }
     if (config.familia === "curva") {
       const abs = absReal(linha.abs ?? "");
@@ -438,11 +551,14 @@ export default function RegistroResultado({
 
   function montarSessao(): Record<string, unknown> {
     const sessao: Record<string, unknown> = {};
-    if (config.familia === "cat")
-      sessao.qc_h2o2 = Number.isNaN(absReal(qcCat)) ? null : absReal(qcCat);
+    if (config.familia === "cat") {
+      sessao.qc_h2o2 = ativo?.valor ?? null;
+      sessao.qc_n = ativo?.n ?? null;
+    }
     if (config.familia === "sod") {
-      sessao.controle = controleSod;
+      sessao.controle = ativo?.leituras ?? {};
       sessao.controle_slope_min = controleSodSlopeMin;
+      sessao.controle_n = ativo?.n ?? null;
     }
     if (config.familia === "curva") {
       sessao.curva_pontos = PONTOS_CURVA_LOWRY;
@@ -505,7 +621,7 @@ export default function RegistroResultado({
           [chave]:
             config.familia === "curva"
               ? "Preencha a curva padrão (BSA) acima para fechar o valor."
-              : "Preencha o controle da sessão acima para fechar o valor.",
+              : "Grave o controle da sessão (acima) para fechar o valor.",
         }));
         return;
       }
@@ -540,6 +656,9 @@ export default function RegistroResultado({
     const fechados = new Set(confirmados);
     if (completa) fechados.add(rato);
     if (completa) setConfirmados(fechados);
+    if (completa && usaControles && ativo) {
+      setCtrlDoRato((p) => ({ ...p, [rato]: { n: ativo.n, valor: ativo.valor } }));
+    }
     focarProxima(rato, col.key);
     void atualizarTempo(fechados);
   }
@@ -596,7 +715,7 @@ export default function RegistroResultado({
         [`${rato}:fechar`]:
           config.familia === "curva"
             ? "Preencha a curva padrão acima primeiro."
-            : "Preencha o controle da sessão acima primeiro.",
+            : "Grave o controle da sessão (acima) primeiro.",
       }));
       return;
     }
@@ -616,6 +735,9 @@ export default function RegistroResultado({
     }
     const fechados = new Set(confirmados).add(rato);
     setConfirmados(fechados);
+    if (usaControles && ativo) {
+      setCtrlDoRato((p) => ({ ...p, [rato]: { n: ativo.n, valor: ativo.valor } }));
+    }
     void atualizarTempo(fechados);
   }
 
@@ -781,61 +903,37 @@ export default function RegistroResultado({
         />
       )}
 
-      {config.familia === "cat" && config.qc && (
-        <PainelSessao titulo="Controle de qualidade da sessão">
-          <label className="flex max-w-xs flex-col gap-1 text-xs text-ink-soft">
-            {config.qc.rotulo} ({config.qc.unidade})
-            <input
-              type="text"
-              inputMode="decimal"
-              value={qcCat}
-              onChange={(e) => setQcCat(e.target.value)}
-              onBlur={() => {
-                const v = absReal(qcCat);
-                if (!Number.isNaN(v)) setQcCat(v.toFixed(3));
-              }}
-              disabled={!podeRegistrar}
-              className={INPUT_SM}
-            />
-          </label>
-          {qcCatOk !== null && <AvisoQC ok={qcCatOk} config={config} />}
-        </PainelSessao>
-      )}
-
-      {config.familia === "sod" && config.qc && (
-        <PainelSessao titulo={`Controle da sessão — ${config.qc.rotulo}`}>
-          <div className="flex flex-wrap gap-2">
-            {TEMPOS_SOD.map((t) => (
-              <label key={t} className="flex flex-col gap-1 text-xs text-ink-soft">
-                {t}s
-                <input
-                  type="text"
-                  inputMode="decimal"
-                  value={controleSod[`t${t}`] ?? ""}
-                  onChange={(e) =>
-                    setControleSod((p) => ({ ...p, [`t${t}`]: e.target.value }))
-                  }
-                  onBlur={() => normalizarSessao(controleSod, setControleSod, `t${t}`)}
-                  disabled={!podeRegistrar}
-                  className={`${INPUT_SM} w-20`}
-                />
-              </label>
-            ))}
-          </div>
-          {controleSodSlopeMin !== null && (
-            <p className="mt-2 text-xs">
-              Taxa do controle:{" "}
-              <span className="font-mono">{fmt(controleSodSlopeMin)}</span>{" "}
-              {config.qc.unidade}
-              {qcSodOk === false && (
-                <span className="text-alerta"> — fora do padrão. {config.qc.dica}</span>
-              )}
-              {qcSodOk === true && (
-                <span className="text-sucesso"> — dentro do padrão.</span>
-              )}
-            </p>
-          )}
-        </PainelSessao>
+      {usaControles && config.qc && (
+        <PainelControles
+          familia={config.familia as "sod" | "cat"}
+          qc={config.qc}
+          controles={controles}
+          usados={usadosPorControle}
+          usadosComAtivo={usadosComAtivo}
+          pendentes={pendentesTabela}
+          intervalo={intervaloCtrl}
+          onIntervalo={mudarIntervalo}
+          podeDefinirIntervalo={podeDefinirIntervalo}
+          intervaloDefinido={intervaloControleSalvo !== null}
+          intervaloMsg={intervaloMsg}
+          podeRegistrar={podeRegistrar}
+          rascunhoSod={controleSod}
+          onRascunhoSod={(k, v) => setControleSod((p) => ({ ...p, [k]: v }))}
+          onBlurSod={(k) => normalizarSessao(controleSod, setControleSod, k)}
+          rascunhoCat={qcCat}
+          onRascunhoCat={setQcCat}
+          onBlurCat={() => {
+            const v = absReal(qcCat);
+            if (!Number.isNaN(v)) setQcCat(v.toFixed(3));
+          }}
+          valorRascunho={valorRascunhoCtrl}
+          okRascunho={okRascunhoCtrl}
+          gravando={gravandoCtrl}
+          erro={erroCtrl}
+          onGravar={gravarControle}
+          onRemoverUltimo={removerUltimoControle}
+          hora={hora}
+        />
       )}
 
       {config.familia === "curva" && config.qc && (
@@ -1011,6 +1109,14 @@ export default function RegistroResultado({
                     <td className="py-1.5 pr-2 font-mono tabular-nums text-ink">
                       {fmt(valor, config.familia === "curva" ? 3 : 4)}
                       {travado && <span className="ml-1 text-xs text-ink-soft">(travado)</span>}
+                      {travado && usaControles && controles.length > 1 && ctrlDoRato[rato] && (
+                        <span
+                          className="ml-1 rounded bg-ink/5 px-1 text-[10px] text-ink-soft"
+                          title={`Calculado com o controle ${ctrlDoRato[rato].n}`}
+                        >
+                          C{ctrlDoRato[rato].n}
+                        </span>
+                      )}
                     </td>
                   )}
                   <td className="py-1.5 pl-2">
@@ -1262,6 +1368,224 @@ function GraficoGrupos({
   );
 }
 
+// Controles da sessão (SOD: pirogalol sem amostra; CAT: meio com H₂O₂ sem
+// amostra), lidos no início e repetidos a cada N amostras. Cada amostra é
+// calculada com o controle que estava valendo quando foi registrada.
+function PainelControles(p: {
+  familia: "sod" | "cat";
+  qc: NonNullable<ConfigTeste["qc"]>;
+  controles: ControleSessao[];
+  usados: Map<number, number>;
+  usadosComAtivo: number;
+  pendentes: number;
+  intervalo: number;
+  onIntervalo: (n: number) => void;
+  podeDefinirIntervalo: boolean;
+  intervaloDefinido: boolean;
+  intervaloMsg: string | null;
+  podeRegistrar: boolean;
+  rascunhoSod: Record<string, string>;
+  onRascunhoSod: (k: string, v: string) => void;
+  onBlurSod: (k: string) => void;
+  rascunhoCat: string;
+  onRascunhoCat: (v: string) => void;
+  onBlurCat: () => void;
+  valorRascunho: number | null;
+  okRascunho: boolean | null;
+  gravando: boolean;
+  erro: string | null;
+  onGravar: () => void;
+  onRemoverUltimo: () => void;
+  hora: (iso: string) => string;
+}) {
+  const { qc, controles } = p;
+  const ativo = controles.length > 0 ? controles[controles.length - 1] : null;
+  const anterior = controles.length > 1 ? controles[controles.length - 2] : null;
+  const nome = p.familia === "sod" ? "controle (pirogalol sem amostra)" : "controle do meio (H₂O₂ sem amostra)";
+  const precisaNovo = ativo !== null && p.usadosComAtivo >= p.intervalo && p.pendentes > 0;
+  const casas = p.familia === "sod" ? 4 : 3;
+  const variacao =
+    ativo?.valor && anterior?.valor ? ((ativo.valor - anterior.valor) / anterior.valor) * 100 : null;
+  const variacaoRasc =
+    p.valorRascunho !== null && ativo?.valor ? ((p.valorRascunho - ativo.valor) / ativo.valor) * 100 : null;
+
+  return (
+    <div className="mb-6 rounded border border-rule bg-paper-raised p-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <p className="text-xs font-medium text-ink-soft">
+          Controles da sessão — {qc.rotulo}
+        </p>
+        {p.podeDefinirIntervalo ? (
+          <label className="flex items-center gap-1 text-xs text-ink-soft">
+            Controle a cada
+            <input
+              type="number"
+              min={1}
+              max={100}
+              defaultValue={p.intervalo}
+              key={p.intervalo}
+              onBlur={(e) => {
+                const n = Math.round(Number(e.target.value));
+                if (n >= 1 && n <= 100 && n !== p.intervalo) p.onIntervalo(n);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+              }}
+              className={`${INPUT_SM} w-16 py-0.5 text-center`}
+              aria-label="A cada quantas amostras repetir o controle"
+            />
+            amostras
+          </label>
+        ) : (
+          <p className="text-xs text-ink-soft">
+            Controle a cada <strong className="text-ink">{p.intervalo}</strong> amostras
+            {p.intervaloDefinido ? " (definido pelo responsável)" : " (padrão)"}
+          </p>
+        )}
+      </div>
+      {p.intervaloMsg && (
+        <p className={`mt-1 text-right text-[11px] ${p.intervaloMsg.startsWith("Salvo") ? "text-sucesso" : "text-alerta"}`}>
+          {p.intervaloMsg}
+        </p>
+      )}
+      <p className="mt-1 max-w-3xl text-xs leading-relaxed text-ink-soft">
+        Leia o {nome} antes da primeira amostra e repita ao longo da sessão. Cada amostra é
+        calculada com o controle que estava valendo quando foi registrada — se o reagente mudar
+        no meio da sessão, só o bloco afetado sente. Faixa do manual: {qc.min.toFixed(3)}–{qc.max.toFixed(3)} {qc.unidade}.
+      </p>
+
+      {controles.length > 0 && (
+        <div className="mt-3 overflow-x-auto">
+          <table className="text-xs">
+            <thead>
+              <tr className="text-left text-ink-soft">
+                <th className="py-1 pr-3 font-normal">Controle</th>
+                <th className="py-1 pr-3 font-normal">Valor</th>
+                <th className="py-1 pr-3 font-normal">Faixa</th>
+                <th className="py-1 pr-3 font-normal">Lido às</th>
+                <th className="py-1 pr-3 font-normal">Amostras calculadas com ele</th>
+              </tr>
+            </thead>
+            <tbody>
+              {controles.map((c) => (
+                <tr key={c.n} className={c === ativo ? "text-ink" : "text-ink-soft"}>
+                  <td className="py-1 pr-3">
+                    C{c.n}
+                    {c === ativo && <span className="ml-1 text-absorbance">(valendo agora)</span>}
+                  </td>
+                  <td className="py-1 pr-3 font-mono tabular-nums">
+                    {c.valor === null ? "—" : c.valor.toFixed(casas)}
+                  </td>
+                  <td className={`py-1 pr-3 ${c.ok === false ? "text-alerta" : c.ok ? "text-sucesso" : ""}`}>
+                    {c.ok === null ? "—" : c.ok ? "dentro" : "fora"}
+                  </td>
+                  <td className="py-1 pr-3">{p.hora(c.lido_em) || "—"}</td>
+                  <td className="py-1 pr-3 font-mono">{p.usados.get(c.n) ?? 0}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {ativo?.ok === false && <p className="mt-1 text-xs text-alerta">O controle valendo está fora do padrão. {qc.dica}</p>}
+          {variacao !== null && Math.abs(variacao) > 20 && (
+            <p className="mt-1 text-xs text-reagent">
+              C{ativo!.n} variou {variacao > 0 ? "+" : ""}
+              {variacao.toFixed(0)}% em relação ao C{anterior!.n} — algo mudou entre um e outro (reagente,
+              temperatura ou pH). Vale olhar as amostras do bloco anterior.
+            </p>
+          )}
+        </div>
+      )}
+
+      {controles.length === 0 && (
+        <p className="mt-3 rounded border border-reagent/40 bg-reagent/[0.07] px-3 py-2 text-xs text-ink">
+          Leia o primeiro controle antes de registrar as amostras — sem ele o valor não fecha.
+        </p>
+      )}
+      {precisaNovo && (
+        <p className="mt-3 rounded border border-reagent/50 bg-reagent/[0.1] px-3 py-2 text-xs text-ink">
+          <strong>Hora de um novo controle:</strong> já são {p.usadosComAtivo} amostras com o C{ativo!.n}{" "}
+          (combinado: a cada {p.intervalo}). Leia o controle de novo antes de seguir.
+        </p>
+      )}
+
+      {p.podeRegistrar && (
+        <div className="mt-3 rounded border border-dashed border-rule p-3">
+          <p className="mb-2 text-xs font-medium text-ink">
+            {controles.length === 0 ? "Controle 1 (início da sessão)" : `Novo controle (C${(ativo?.n ?? 0) + 1})`}
+          </p>
+          <div className="flex flex-wrap items-end gap-2">
+            {p.familia === "sod" ? (
+              TEMPOS_SOD.map((t) => (
+                <label key={t} className="flex flex-col gap-1 text-xs text-ink-soft">
+                  {t}s
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={p.rascunhoSod[`t${t}`] ?? ""}
+                    onChange={(e) => p.onRascunhoSod(`t${t}`, e.target.value)}
+                    onBlur={() => p.onBlurSod(`t${t}`)}
+                    className={`${INPUT_SM} w-20`}
+                  />
+                </label>
+              ))
+            ) : (
+              <label className="flex flex-col gap-1 text-xs text-ink-soft">
+                Abs (240 nm)
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  value={p.rascunhoCat}
+                  onChange={(e) => p.onRascunhoCat(e.target.value)}
+                  onBlur={p.onBlurCat}
+                  className={`${INPUT_SM} w-24`}
+                />
+              </label>
+            )}
+            <button
+              type="button"
+              onClick={p.onGravar}
+              disabled={p.gravando || p.valorRascunho === null}
+              className="rounded border border-absorbance px-3 py-1 text-sm text-absorbance transition-colors hover:bg-absorbance/10 disabled:opacity-50"
+            >
+              {p.gravando ? "Gravando..." : "Gravar controle"}
+            </button>
+            {ativo && (p.usados.get(ativo.n) ?? 0) === 0 && (
+              <button
+                type="button"
+                onClick={p.onRemoverUltimo}
+                disabled={p.gravando}
+                className="text-xs text-ink-soft underline-offset-4 hover:text-alerta hover:underline"
+                title="Só dá para desfazer o último controle enquanto nenhuma amostra foi calculada com ele"
+              >
+                desfazer C{ativo.n}
+              </button>
+            )}
+          </div>
+          {p.valorRascunho !== null && (
+            <p className="mt-2 text-xs">
+              {p.familia === "sod" ? "Taxa" : "Absorbância"}:{" "}
+              <span className="font-mono">{p.valorRascunho.toFixed(casas)}</span> {qc.unidade}
+              {p.okRascunho === false && <span className="text-alerta"> — fora do padrão. {qc.dica}</span>}
+              {p.okRascunho === true && <span className="text-sucesso"> — dentro do padrão.</span>}
+              {variacaoRasc !== null && Math.abs(variacaoRasc) > 20 && (
+                <span className="text-reagent">
+                  {" "}· {variacaoRasc > 0 ? "+" : ""}
+                  {variacaoRasc.toFixed(0)}% em relação ao C{ativo!.n}
+                </span>
+              )}
+            </p>
+          )}
+          <p className="mt-1 text-[11px] text-ink-soft">
+            Gravado, o controle não muda mais (transparência). Dá para desfazer só o último, enquanto
+            nenhuma amostra foi calculada com ele.
+          </p>
+          {p.erro && <p className="mt-1 text-xs text-alerta">{p.erro}</p>}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function PainelSessao({
   titulo,
   children,
@@ -1276,21 +1600,6 @@ function PainelSessao({
       </p>
       {children}
     </div>
-  );
-}
-
-function AvisoQC({ ok, config }: { ok: boolean; config: ConfigTeste }) {
-  if (!config.qc) return null;
-  return (
-    <p
-      className={`mt-2 text-xs ${
-        ok ? "text-sucesso" : "text-alerta"
-      }`}
-    >
-      {ok
-        ? "Dentro do padrão do manual."
-        : `Fora do padrão (esperado ${config.qc.min}–${config.qc.max}). ${config.qc.dica}`}
-    </p>
   );
 }
 

@@ -18,6 +18,7 @@ import ExcluirProjetoBotao from "./ExcluirProjetoBotao";
 import { VoltarLink } from "@/components/ui/VoltarLink";
 import { SectionTitle } from "@/components/ui/SectionTitle";
 import { Badge } from "@/components/ui/Badge";
+import { carregarRefacoes, filtrarRosterRefacao, rotuloRefacao } from "@/lib/refacao";
 import { EmptyState } from "@/components/ui/EmptyState";
 
 type Projeto = {
@@ -182,6 +183,7 @@ export default async function DetalheProjeto({
       : { data: [] as ResultadoRow[] };
   const rosterProjeto = gerarRoster(grupos ?? [], projeto.numero_levas ?? 1);
   const destinoProjeto = (await carregarDestinoRatos(supabase, [id])).get(id);
+  const refacoes = await carregarRefacoes(supabase, idsTestes);
   const resumos: TesteResumo[] = (testesDesignados ?? []).flatMap((t) => {
     const config = configDoTeste(t.teste_slug);
     if (!config) return [];
@@ -204,9 +206,12 @@ export default async function DetalheProjeto({
     // Total = ratos efetivos (desconta mortos no biotério e quem ficou fora
     // no sacrifício), a mesma regra da página do teste.
     const totalRatos = calcularRatosEfetivos({
-      roster: t.leva ? rosterProjeto.filter((r) => r.leva === t.leva) : rosterProjeto,
+      roster: filtrarRosterRefacao(
+        t.leva ? rosterProjeto.filter((r) => r.leva === t.leva) : rosterProjeto,
+        refacoes.get(t.id)
+      ),
       tecido: cat?.tecido ?? null,
-      caixas: destinoProjeto?.caixas ?? [],
+      caixas: refacoes.get(t.id)?.ratos ? [] : destinoProjeto?.caixas ?? [],
       sacrificio: destinoProjeto?.sacrificio ?? [],
       comResultado: new Set(
         (resultadosRows ?? []).filter((r) => r.projeto_teste_id === t.id).map((r) => r.rato)
@@ -215,7 +220,9 @@ export default async function DetalheProjeto({
     return [
       {
         id: t.id,
-        titulo: cat ? tituloSemTecido(cat.titulo, cat.tecido) : t.teste_slug,
+        titulo:
+          (cat ? tituloSemTecido(cat.titulo, cat.tecido) : t.teste_slug) +
+          (refacoes.get(t.id) ? ` · ${rotuloRefacao(refacoes.get(t.id))}` : ""),
         tecido: cat ? nomeTecido(cat.tecido as Tecido) : "",
         rotulo,
         unidade,
@@ -383,6 +390,9 @@ export default async function DetalheProjeto({
                   <p className="mt-0.5 font-medium leading-snug text-ink">
                     {teste ? tituloSemTecido(teste.titulo, teste.tecido) : t.teste_slug}
                   </p>
+                  {refacoes.get(t.id) && (
+                    <p className="mt-0.5 text-xs text-absorbance">↻ {rotuloRefacao(refacoes.get(t.id))}</p>
+                  )}
                 </div>
                 {t.encerrado ? (
                   <Badge tom="neutro">encerrado</Badge>
