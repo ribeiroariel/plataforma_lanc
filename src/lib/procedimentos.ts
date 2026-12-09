@@ -142,7 +142,7 @@ const CAT: PassoProcedimento[] = [
     id: "cat-prep-meio",
     texto: "Preparar o meio de reação (tampão fosfato de potássio 10 mM pH 7,0 + H₂O₂ 30%).",
     reagenteDia: "Meio de reação",
-    obs: "Frasco fechado coberto com papel alumínio; preparar imediatamente antes do uso.",
+    obs: "Frasco fechado coberto com papel alumínio; preparar imediatamente antes do uso e manter NA GELADEIRA. Se o volume for grande, dividir em 2 frascos e revezar (um na geladeira enquanto usa o outro).",
   },
   {
     id: "cat-descongela",
@@ -152,6 +152,7 @@ const CAT: PassoProcedimento[] = [
     id: "cat-centrifuga",
     texto:
       "Centrifugar a 3.500 × g por 10 minutos (NT 805 ≈ 6.100 rpm; centrífuga compacta ≈ 6.700 rpm). Manter no gelo.",
+    obs: "Amostras sempre na geladeira (ou no gelo) até a pipetagem.",
   },
   {
     id: "cat-zera",
@@ -164,7 +165,7 @@ const CAT: PassoProcedimento[] = [
     id: "cat-pipeta",
     texto:
       "Por amostra: 240 µL do meio de reação + 10 µL do sobrenadante (volume total 250 µL na microplaca 96). Misturar bem.",
-    obs: "Volumes por recipiente conforme a calculadora de consumo acima.",
+    obs: "Volumes por recipiente conforme a calculadora de consumo acima. Se deixar as amostras já pipetadas na placa, guardar a placa NA GELADEIRA até adicionar o meio e ler.",
   },
   {
     id: "cat-leitura",
@@ -185,19 +186,20 @@ const SOD: PassoProcedimento[] = [
     texto:
       "Controle negativo (sem amostra): substituir os 72 µL de sobrenadante por tampão TRIS. A taxa de autooxidação do pirogalol (ΔAbs/min a 420 nm) deve ficar entre 0,030–0,070. Se < 0,020: pirogalol degradado — preparar novo. Se > 0,080: conferir pH do TRIS (8,2 ± 0,05) e temperatura (25 °C).",
     critico: true,
+    obs: "Repetir o controle a cada 6–8 amostras. O controle segue o mesmo caminho das amostras (pipetado junto e guardado na geladeira junto).",
   },
   {
     id: "sod-prep-catalase",
     texto: "Preparar a solução de trabalho de catalase (em tampão TRIS pH 8,2).",
     reagenteDia: "Catalase — solução de trabalho",
-    obs: "Manter no gelo, frasco com papel alumínio.",
+    obs: "Manter NA GELADEIRA (ou no gelo), frasco com papel alumínio — tirar só o que for pipetar.",
   },
   {
     id: "sod-prep-pirogalol",
     texto: "Preparar o pirogalol 24 mM em HCl 10 mM imediatamente antes do uso.",
     reagenteDia: "Pirogalol 24 mM em HCl 10 mM",
     critico: true,
-    obs: "Frasco com papel alumínio — oxida rápido; preparar só o necessário e nunca reutilizar.",
+    obs: "Frasco com papel alumínio — oxida rápido com calor e luz; preparar só o necessário e nunca reutilizar. Dividir em 2 frascos: um fica NA GELADEIRA enquanto você usa o outro, revezando, para o pirogalol estar sempre gelado.",
   },
   {
     id: "sod-descongela",
@@ -207,12 +209,13 @@ const SOD: PassoProcedimento[] = [
     id: "sod-centrifuga",
     texto:
       "Centrifugar a 3.000 × g por 10 minutos (NT 805 ≈ 5.700 rpm; centrífuga compacta ≈ 6.200 rpm). Manter no gelo.",
+    obs: "Amostras sempre na geladeira (ou no gelo) até a pipetagem.",
   },
   {
     id: "sod-mistura",
     texto:
       "Mistura de reação (placa de 24 poços, escala 6×): 1.398 µL de tampão TRIS pH 8,2 + 6 µL de catalase + 72 µL do sobrenadante. Misturar.",
-    obs: "Volumes por recipiente conforme a calculadora de consumo acima.",
+    obs: "Volumes por recipiente conforme a calculadora de consumo acima. Se deixar a placa toda pronta antes (tampão + catalase + amostra, faltando só o pirogalol), guardar a placa NA GELADEIRA até a hora de ler.",
   },
   {
     id: "sod-zera",

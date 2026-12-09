@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { gerarRoster, type GrupoComContagem } from "@/lib/roster";
 import { testes as catalogoTestes, nomeTecido, tituloSemTecido } from "@/lib/testes";
 import { calcularRatosEfetivos, carregarDestinoRatos } from "@/lib/ratosEfetivos";
+import { carregarRefacoes, filtrarRosterRefacao, rotuloRefacao } from "@/lib/refacao";
 
 type TesteRow = {
   id: string;
@@ -25,6 +26,8 @@ export type MeuTeste = {
   titulo: string;
   tecido: string;
   leva: number | null;
+  /** "Refação 1 · 9 amostras" quando o teste é uma refação; senão vazio. */
+  refacao: string;
   papel: "responsavel" | "ajudante";
   status: "pendente" | "concluido";
   encerrado: boolean;
@@ -62,7 +65,7 @@ export async function carregarMeusTestes(usuarioId: string): Promise<MeuTeste[]>
 
   const idsTestes = itens.map((i) => i.row.id);
   const idsProjetos = Array.from(new Set(itens.map((i) => i.row.projeto_id)));
-  const [{ data: resultados }, { data: grupos }, destinos, { data: colegasRaw }] = await Promise.all([
+  const [{ data: resultados }, { data: grupos }, destinos, { data: colegasRaw }, refacoes] = await Promise.all([
     supabase
       .from("resultados_teste")
       .select("projeto_teste_id, rato, confirmado, created_at")
@@ -80,6 +83,7 @@ export async function carregarMeusTestes(usuarioId: string): Promise<MeuTeste[]>
     carregarDestinoRatos(supabase, idsProjetos),
     // Security definer: o RLS esconde os outros ajudantes de quem é ajudante.
     supabase.rpc("colegas_dos_meus_testes"),
+    carregarRefacoes(supabase, idsTestes),
   ]);
   const colegas = (colegasRaw ?? []) as {
     projeto_teste_id: string;
@@ -99,9 +103,9 @@ export async function carregarMeusTestes(usuarioId: string): Promise<MeuTeste[]>
     // página do teste, para o progresso bater nos dois lugares.
     const d = destinos.get(row.projeto_id);
     const total = calcularRatosEfetivos({
-      roster: row.leva ? roster.filter((r) => r.leva === row.leva) : roster,
+      roster: filtrarRosterRefacao(row.leva ? roster.filter((r) => r.leva === row.leva) : roster, refacoes.get(row.id)),
       tecido: cat?.tecido ?? null,
-      caixas: d?.caixas ?? [],
+      caixas: refacoes.get(row.id)?.ratos ? [] : d?.caixas ?? [],
       sacrificio: d?.sacrificio ?? [],
       comResultado: new Set(doTeste.map((r) => r.rato)),
     }).nEfetivo;
@@ -117,6 +121,7 @@ export async function carregarMeusTestes(usuarioId: string): Promise<MeuTeste[]>
       titulo: cat ? tituloSemTecido(cat.titulo, cat.tecido) : row.teste_slug,
       tecido: cat ? nomeTecido(cat.tecido) : "",
       leva: row.leva,
+      refacao: rotuloRefacao(refacoes.get(row.id)),
       papel,
       status: row.status,
       encerrado: row.encerrado,

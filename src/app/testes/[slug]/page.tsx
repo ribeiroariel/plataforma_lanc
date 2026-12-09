@@ -3,6 +3,7 @@ import Link from "next/link";
 import { testes, nomeTecido, tituloSemTecido } from "@/lib/testes";
 import { conteudoProtocolo } from "@/lib/protocolo";
 import { ProtocoloTeste } from "@/components/ProtocoloTeste";
+import { AvisoCadeiaFria } from "@/components/AvisoCadeiaFria";
 
 export function generateStaticParams() {
   return testes.map((teste) => ({ slug: teste.slug }));
@@ -37,6 +38,8 @@ export default async function PaginaTeste({
           Abrir calculadora da curva padrão
         </Link>
       )}
+
+      <AvisoCadeiaFria slug={slug} className="mt-6" />
 
       <div className="mt-6">
         <ProtocoloTeste conteudo={conteudo} />

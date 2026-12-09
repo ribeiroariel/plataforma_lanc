@@ -26,6 +26,7 @@ export function CartaoTeste({ t, destaque = false }: { t: MeuTeste; destaque?: b
             {t.leva ? ` · Leva ${t.leva}` : ""}
           </p>
           <p className="mt-0.5 font-medium leading-snug text-ink">{t.titulo}</p>
+          {t.refacao && <p className="mt-0.5 text-xs text-absorbance">↻ {t.refacao}</p>}
           <p className="mt-0.5 truncate text-xs text-ink-soft">{t.projetoNome}</p>
         </div>
         {t.encerrado ? (
