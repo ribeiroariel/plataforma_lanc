@@ -23,6 +23,9 @@ import {
   salvarRepeticao,
 } from "@/lib/actions/resultados";
 import { INPUT_SM } from "@/lib/estilos";
+import { useRouter } from "next/navigation";
+import { registrarTempoLeitura } from "@/lib/actions/cronometro";
+import { avisarCronometro } from "@/components/Cronometros";
 import ImportarTecan from "./ImportarTecan";
 
 const TEMPOS_CAT = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
@@ -170,6 +173,22 @@ export default function RegistroResultado({
   podeAlterarStatus,
 }: Props) {
   const colunas = colunasDaFamilia(config);
+  const router = useRouter();
+
+  // Tempo de leitura automático: o cronômetro começa no primeiro resultado
+  // gravado e para quando o último rato da tabela fecha (ou ao encerrar).
+  async function atualizarTempo(ratosFechados: Set<string>) {
+    const completo = roster.every((r) => ratosFechados.has(String(r.numero)));
+    try {
+      const r = await registrarTempoLeitura({ projetoId, projetoTesteId, completo });
+      if (r.iniciou || r.parou) {
+        avisarCronometro();
+        router.refresh();
+      }
+    } catch {
+      // O cronômetro é complemento: falha aqui não atrapalha o registro.
+    }
+  }
   const tempos = temposDaFamilia(config.familia);
   const temLevas = roster.some((r) => r.leva > 1);
   const ehCinetico = config.familia === "cat" || config.familia === "sod";
@@ -518,8 +537,11 @@ export default function RegistroResultado({
     }
     setConfirmadas((prev) => ({ ...prev, [rato]: jaConf }));
     setAvisoCelula((p) => ({ ...p, [chave]: "" }));
-    if (completa) setConfirmados((prev) => new Set(prev).add(rato));
+    const fechados = new Set(confirmados);
+    if (completa) fechados.add(rato);
+    if (completa) setConfirmados(fechados);
     focarProxima(rato, col.key);
+    void atualizarTempo(fechados);
   }
 
   // Depois de confirmar, o cursor vai para a próxima célula aberta (mesma
@@ -592,7 +614,9 @@ export default function RegistroResultado({
       setErroCelula((p) => ({ ...p, [`${rato}:fechar`]: res.erro }));
       return;
     }
-    setConfirmados((prev) => new Set(prev).add(rato));
+    const fechados = new Set(confirmados).add(rato);
+    setConfirmados(fechados);
+    void atualizarTempo(fechados);
   }
 
   // --- Repetições (duplicatas) de amostra ---

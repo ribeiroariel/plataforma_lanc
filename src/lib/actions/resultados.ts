@@ -10,6 +10,7 @@ import {
   type Recipiente,
 } from "@/lib/recipientes";
 import { procedimentoDoSlug } from "@/lib/procedimentos";
+import { tempoAoEncerrar } from "@/lib/tempoLeitura";
 
 // Preparação do teste, escolhida antes de começar: aparelho de leitura e
 // recipiente. O recipiente tem um fator de volume que escala as calculadoras de
@@ -517,6 +518,11 @@ export async function encerrarTeste(
       }
     }
   }
+
+  // Encerrar também para o cronômetro e fecha o horário de fim da leitura
+  // (se o último rato ainda não tinha fechado). Antes do encerrado: depois o
+  // banco não aceita mais alterar o teste.
+  await tempoAoEncerrar(supabase, user.id, projetoTesteId);
 
   const { error } = await supabase
     .from("projeto_testes")
