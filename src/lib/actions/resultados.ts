@@ -563,3 +563,67 @@ export async function definirStatusTeste(
   revalidatePath(`/projetos/${projetoId}`);
   return { sucesso: true };
 }
+
+export type ControleSessao = {
+  /** 1, 2, 3... na ordem em que foram lidos. */
+  n: number;
+  /** SOD: {t0..t120}; CAT: {abs}. Texto como confirmado na tela. */
+  leituras: Record<string, string>;
+  /** SOD: ΔAbs/min do controle; CAT: Abs do meio. */
+  valor: number | null;
+  ok: boolean | null;
+  lido_em: string;
+};
+
+// Controles repetidos ao longo da sessão (SOD/CAT). Só acrescenta ou retira o
+// último — a função salvar_controles_sessao no banco garante.
+export async function salvarControlesSessao(dados: {
+  projetoId: string;
+  projetoTesteId: string;
+  controles: ControleSessao[];
+}): Promise<{ erro: string } | { sucesso: true }> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("salvar_controles_sessao", {
+    p_teste: dados.projetoTesteId,
+    p_controles: dados.controles,
+  });
+  if (error) {
+    const falta = error.code === "PGRST202" || /salvar_controles_sessao/.test(error.message);
+    return {
+      erro: falta
+        ? "Falta rodar a migração 2026-12-09 no Supabase para gravar os controles."
+        : "Não foi possível gravar o controle: " + error.message,
+    };
+  }
+  revalidatePath(`/projetos/${dados.projetoId}/testes/${dados.projetoTesteId}`);
+  return { sucesso: true };
+}
+
+// A cada quantas amostras o controle da sessão é repetido (SOD/CAT). Só o
+// responsável ou um coautor define (policy de update de projeto_testes).
+export async function salvarIntervaloControle(dados: {
+  projetoId: string;
+  projetoTesteId: string;
+  intervalo: number;
+}): Promise<{ erro: string } | { sucesso: true }> {
+  const n = Math.round(dados.intervalo);
+  if (!(n >= 1 && n <= 100)) return { erro: "Escolha um número entre 1 e 100." };
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("projeto_testes")
+    .update({ controle_intervalo: n })
+    .eq("id", dados.projetoTesteId)
+    .select("id");
+  if (error) {
+    return {
+      erro: /controle_intervalo/.test(error.message)
+        ? "Falta rodar a migração 2026-12-09 no Supabase."
+        : "Não foi possível salvar: " + error.message,
+    };
+  }
+  if (!data || data.length === 0) {
+    return { erro: "Só o responsável pelo teste ou um coautor define o intervalo." };
+  }
+  revalidatePath(`/projetos/${dados.projetoId}/testes/${dados.projetoTesteId}`);
+  return { sucesso: true };
+}

@@ -22,6 +22,7 @@ import { Badge } from "@/components/ui/Badge";
 import { calcularRatosEfetivos, carregarDestinoRatos } from "@/lib/ratosEfetivos";
 import { AmostrasDoDiaProvider } from "./AmostrasDoDia";
 import CronometroTeste from "./CronometroTeste";
+import type { ControleSessao } from "@/lib/actions/resultados";
 import { AvisoCadeiaFria } from "@/components/AvisoCadeiaFria";
 import RefazerTeste, { type AmostraRefazer } from "./RefazerTeste";
 import { carregarRefacoes, filtrarRosterRefacao, listarRefacoesDe, resumirRatos } from "@/lib/refacao";
@@ -161,6 +162,22 @@ export default async function PaginaResultado({
   // os ratos daquela leva. Sem leva definida, mostra todos.
   // Refação parcial: só os ratos escolhidos ao refazer (ver src/lib/refacao.ts).
   const refacao = (await carregarRefacoes(supabase, [projetoTeste.id])).get(projetoTeste.id) ?? null;
+  // Controles repetidos da sessão (SOD/CAT). Consulta à parte: se a migração
+  // ainda não rodou, a coluna não existe e a lista fica vazia.
+  const { data: ctrlRow, error: erroCtrl } = await supabase
+    .from("projeto_testes")
+    .select("controles_sessao, controle_intervalo")
+    .eq("id", projetoTeste.id)
+    .maybeSingle();
+  const controlesSalvos = (
+    !erroCtrl && Array.isArray((ctrlRow as { controles_sessao?: unknown } | null)?.controles_sessao)
+      ? (ctrlRow as { controles_sessao: unknown[] }).controles_sessao
+      : []
+  ) as ControleSessao[];
+  const intervaloControle =
+    !erroCtrl && typeof (ctrlRow as { controle_intervalo?: unknown } | null)?.controle_intervalo === "number"
+      ? (ctrlRow as { controle_intervalo: number }).controle_intervalo
+      : null;
   const rosterPrevisto = filtrarRosterRefacao(
     projetoTeste.leva
       ? rosterCompleto.filter((r) => r.leva === projetoTeste.leva)
@@ -549,6 +566,11 @@ export default async function PaginaResultado({
                   resultadosExistentes={resultados ?? []}
                   brancoReagenteSalvo={projetoTeste.branco_reagente ?? {}}
                   repeticoesExistentes={repeticoes ?? []}
+                  controlesSalvos={controlesSalvos}
+                  intervaloControleSalvo={intervaloControle}
+                  // Quem decide a cada quantas amostras o controle é repetido:
+                  // o dono do teste (responsável) ou um coautor.
+                  podeDefinirIntervalo={(souResponsavel || souCoautor) && !encerrado}
                   // Responsável, ajudantes e coautores do projeto registram.
                   podeRegistrar={podeEditar}
                   podeAlterarStatus={podeEditar}

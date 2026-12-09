@@ -2736,3 +2736,80 @@ $$;
 
 revoke all on function public.refazer_teste(uuid, text[], text, uuid, uuid[], boolean) from public;
 grant execute on function public.refazer_teste(uuid, text[], text, uuid, uuid[], boolean) to authenticated;
+
+-- ----------------------------------------------------------------------------
+-- Controles repetidos ao longo da sessão (SOD: pirogalol sem amostra; CAT:
+-- meio de reação com H2O2 sem amostra). Boa metodologia: ler um controle no
+-- início e repetir a cada ~10 amostras. Cada rato é calculado com o controle
+-- que estava valendo quando foi registrado (o número do controle fica em
+-- resultados_teste.leituras.sessao.controle_n / qc_n).
+-- Lista: [{"n": 1, "leituras": {...}, "valor": 0.051, "ok": true, "lido_em": "..."}]
+alter table public.projeto_testes
+  add column if not exists controles_sessao jsonb not null default '[]'::jsonb;
+
+-- Grava a lista de controles. Pode: responsável, ajudante ou coautor, com o
+-- teste aberto. Só é permitido ACRESCENTAR controles ou retirar o último
+-- (os anteriores não mudam — transparência).
+create or replace function public.salvar_controles_sessao(p_teste uuid, p_controles jsonb)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  atual jsonb;
+  enc boolean;
+  n_atual int;
+  n_novo int;
+  i int;
+begin
+  if auth.uid() is null then
+    raise exception 'Você precisa estar logado.';
+  end if;
+  if not (public.eh_executor_teste(p_teste) or public.eh_coautor_do_teste(p_teste)) then
+    raise exception 'Só quem faz o teste (ou coautor do projeto) registra controles.';
+  end if;
+  select controles_sessao, encerrado into atual, enc
+  from public.projeto_testes where id = p_teste;
+  if not found then
+    raise exception 'Teste não encontrado.';
+  end if;
+  if enc then
+    raise exception 'Teste encerrado: os controles não podem mais mudar.';
+  end if;
+  if jsonb_typeof(p_controles) <> 'array' then
+    raise exception 'Lista de controles inválida.';
+  end if;
+
+  atual := coalesce(atual, '[]'::jsonb);
+  n_atual := jsonb_array_length(atual);
+  n_novo := jsonb_array_length(p_controles);
+  if n_novo < n_atual - 1 then
+    raise exception 'Só dá para retirar o último controle.';
+  end if;
+  for i in 0 .. least(n_atual, n_novo) - 1 loop
+    -- Os controles já gravados ficam iguais (o último pode sair, não mudar).
+    if i < n_atual - 1 or (i = n_atual - 1 and n_novo >= n_atual) then
+      if atual -> i <> p_controles -> i then
+        raise exception 'Controles já gravados não podem ser alterados.';
+      end if;
+    end if;
+  end loop;
+
+  update public.projeto_testes set controles_sessao = p_controles where id = p_teste;
+end;
+$$;
+
+revoke all on function public.salvar_controles_sessao(uuid, jsonb) from public;
+grant execute on function public.salvar_controles_sessao(uuid, jsonb) to authenticated;
+
+-- A cada quantas amostras o controle é repetido: decisão do dono do teste
+-- (responsável ou coautor — a policy de update de projeto_testes garante).
+alter table public.projeto_testes add column if not exists controle_intervalo smallint;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'projeto_testes_controle_intervalo_check') then
+    alter table public.projeto_testes
+      add constraint projeto_testes_controle_intervalo_check
+      check (controle_intervalo is null or controle_intervalo between 1 and 100);
+  end if;
+end $$;
