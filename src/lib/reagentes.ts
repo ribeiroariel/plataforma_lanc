@@ -18,6 +18,30 @@ export type Componente = {
   unidade: UnidadeComponente;
 };
 
+/**
+ * Componente "q.s.p." (quantidade suficiente para): é o solvente que COMPLETA
+ * o volume final, não um volume a adicionar por cima dos sólidos. Ex.: TCA 20%
+ * = 2 g de TCA + água até 10 mL na proveta/balão (e não 2 g + 10 mL de água).
+ * Marcado no nome com "(q.s.p.)".
+ */
+export function ehQsp(c: Componente): boolean {
+  return /q\.s\.p\./i.test(c.nome);
+}
+
+/** Nome sem a marca "(q.s.p.)". */
+export function nomeSemQsp(nome: string): string {
+  return nome.replace(/\s*\(?q\.s\.p\.[^)]*\)?/i, "").trim();
+}
+
+/** Separa os componentes a pesar/pipetar do solvente que completa o volume. */
+export function separarQsp(componentes: Componente[]): {
+  adicionar: Componente[];
+  completar: Componente | null;
+} {
+  const completar = componentes.find(ehQsp) ?? null;
+  return { adicionar: componentes.filter((c) => !ehQsp(c)), completar };
+}
+
 export type Reagente = {
   id: string; // número da seção do manual, ex. "37.2"
   nome: string;
@@ -238,7 +262,7 @@ export const REAGENTES: Reagente[] = [
     nome: "NaOH 1 M (ajuste de pH)",
     volumeBaseMl: 100,
     componentes: [{ nome: "NaOH", quantidade: 4, unidade: "g" }],
-    qsp: false,
+    qsp: true,
     solvente: "Água ultrapura fervida e esfriada",
     armazenamento: "Temperatura ambiente.",
   },

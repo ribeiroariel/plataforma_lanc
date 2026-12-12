@@ -1,11 +1,18 @@
 "use client";
 
 import { CampoAmostras, useAmostrasDoDia } from "./AmostrasDoDia";
+import { ComponentesReceita } from "@/components/ComponentesReceita";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { marcarPasso } from "@/lib/actions/resultados";
-import { procedimentoDoSlug } from "@/lib/procedimentos";
+import { marcarPasso, salvarLavagens } from "@/lib/actions/resultados";
+import {
+  procedimentoDoSlug,
+  temLavagens,
+  LAVAGENS_MAX,
+  LAVAGENS_MIN,
+  LAVAGENS_PADRAO,
+} from "@/lib/procedimentos";
 import { ensaioDiaDoSlug, escalarEnsaioDia } from "@/lib/reagentesDia";
 
 export type EstadoPasso = {
@@ -47,18 +54,27 @@ function ReceitaReagente({
   nome,
   n,
   dobra,
+  fator = 1,
 }: {
   slug: string;
   nome: string;
   n: number;
   dobra?: boolean;
+  /** Multiplica a receita (ex.: solução de lavagem com 4 lavagens em vez de 3). */
+  fator?: number;
 }) {
   const nTubos = dobra ? n * 2 : n;
   const reagente = useMemo(() => {
     const ensaio = ensaioDiaDoSlug(slug);
     if (!ensaio || !Number.isFinite(nTubos)) return null;
-    return escalarEnsaioDia(ensaio, nTubos).find((r) => r.nome === nome) ?? null;
-  }, [slug, nome, nTubos]);
+    const r = escalarEnsaioDia(ensaio, nTubos).find((x) => x.nome === nome) ?? null;
+    if (!r || fator === 1) return r;
+    return {
+      ...r,
+      componentesEscalados: r.componentesEscalados?.map((c) => ({ ...c, quantidade: c.quantidade * fator })),
+      necessarioUl: r.necessarioUl != null ? r.necessarioUl * fator : r.necessarioUl,
+    };
+  }, [slug, nome, nTubos, fator]);
 
   if (!reagente) return null;
 
@@ -70,34 +86,12 @@ function ReceitaReagente({
         {reagente.tipo === "escala" ? " (+10%)" : ""}
       </p>
       {reagente.tipo === "escala" && reagente.componentesEscalados && (
-        <table className="w-full border-collapse text-sm">
-          <tbody>
-            {reagente.componentesEscalados.map((c, i) => (
-              <tr key={i} className="border-b border-rule/50 last:border-0">
-                <td className="py-0.5 pr-3 text-ink">{c.nome}</td>
-                <td className="py-0.5 whitespace-nowrap font-mono tabular-nums text-ink">
-                  {fmtQtd(c.quantidade)} {c.unidade}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <ComponentesReceita componentes={reagente.componentesEscalados} fmtQtd={fmtQtd} compacta />
       )}
       {reagente.tipo === "loteMinimo" && (
         <>
           {reagente.componentesMinimo && (
-            <table className="w-full border-collapse text-sm">
-              <tbody>
-                {reagente.componentesMinimo.map((c, i) => (
-                  <tr key={i} className="border-b border-rule/50 last:border-0">
-                    <td className="py-0.5 pr-3 text-ink">{c.nome}</td>
-                    <td className="py-0.5 whitespace-nowrap font-mono tabular-nums text-ink">
-                      {fmtQtd(c.quantidade)} {c.unidade}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <ComponentesReceita componentes={reagente.componentesMinimo} fmtQtd={fmtQtd} compacta />
           )}
           {reagente.solvente && (
             <p className="mt-1 text-xs text-ink-soft">Solvente: {reagente.solvente}</p>
@@ -123,12 +117,17 @@ export default function ChecklistProcedimento({
   slug,
   estado,
   podeMarcar,
+  lavagens = null,
+  podeDefinirLavagens = false,
 }: {
   projetoId: string;
   projetoTesteId: string;
   slug: string;
   estado: Record<string, EstadoPasso>;
   podeMarcar: boolean;
+  /** Carboniladas: nº de lavagens escolhido (null = padrão). */
+  lavagens?: number | null;
+  podeDefinirLavagens?: boolean;
 }) {
   const router = useRouter();
   const [pend, iniciar] = useTransition();
@@ -136,7 +135,22 @@ export default function ChecklistProcedimento({
   const [emAndamento, setEmAndamento] = useState<string | null>(null);
   const { n } = useAmostrasDoDia();
 
-  const passos = procedimentoDoSlug(slug);
+  const [nLav, setNLav] = useState(lavagens ?? LAVAGENS_PADRAO);
+  const [erroLav, setErroLav] = useState<string | null>(null);
+  const comLavagens = temLavagens(slug);
+  function mudarLavagens(novo: number) {
+    const anterior = nLav;
+    setNLav(novo);
+    setErroLav(null);
+    iniciar(async () => {
+      const r = await salvarLavagens({ projetoId, projetoTesteId, lavagens: novo });
+      if ("erro" in r) {
+        setNLav(anterior);
+        setErroLav(r.erro);
+      } else router.refresh();
+    });
+  }
+  const passos = procedimentoDoSlug(slug, { lavagens: nLav });
   if (!passos) {
     return (
       <div className="mt-6 rounded border border-rule bg-paper-raised p-4 text-sm text-ink-soft">
@@ -157,6 +171,7 @@ export default function ChecklistProcedimento({
 
   const temReceita = passos.some((p) => p.reagenteDia);
   const feitos = passos.filter((p) => estado[p.id]?.feito).length;
+  const nomeLavagem = passos.find((p) => p.id === "carbonil-prep-lavagem")?.reagenteDia;
 
   function alternar(passoId: string, feito: boolean) {
     if (!podeMarcar) return;
@@ -184,6 +199,40 @@ export default function ChecklistProcedimento({
       {temReceita && (
         <div className="mb-3">
           <CampoAmostras rotulo="Nº de amostras (para as receitas de preparo abaixo)" />
+        </div>
+      )}
+
+      {comLavagens && (
+        <div className="mb-3 flex flex-wrap items-center gap-2 rounded border border-dashed border-rule p-2 text-xs text-ink-soft">
+          <span>Lavagens com etanol + acetato de etila:</span>
+          {podeDefinirLavagens ? (
+            <div className="flex gap-1" role="radiogroup" aria-label="Número de lavagens">
+              {Array.from({ length: LAVAGENS_MAX - LAVAGENS_MIN + 1 }, (_, i) => LAVAGENS_MIN + i).map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  role="radio"
+                  aria-checked={nLav === k}
+                  onClick={() => nLav !== k && mudarLavagens(k)}
+                  disabled={pend}
+                  className={`h-7 w-7 rounded border font-mono text-sm transition-colors ${
+                    nLav === k
+                      ? "border-absorbance bg-absorbance/10 text-absorbance"
+                      : "border-rule text-ink hover:border-absorbance"
+                  }`}
+                >
+                  {k}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <strong className="text-ink">{nLav}</strong>
+          )}
+          <span>
+            {nLav === LAVAGENS_PADRAO ? "(padrão do manual)" : `(manual: ${LAVAGENS_PADRAO})`} — a receita da
+            solução de lavagem acompanha.
+          </span>
+          {erroLav && <span className="w-full text-alerta">{erroLav}</span>}
         </div>
       )}
 
@@ -235,6 +284,7 @@ export default function ChecklistProcedimento({
                       nome={p.reagenteDia}
                       n={n}
                       dobra={p.dobraBranco}
+                      fator={p.reagenteDia === nomeLavagem ? nLav / LAVAGENS_PADRAO : 1}
                     />
                   )}
                   {feito && (st?.porNome || st?.em) && (

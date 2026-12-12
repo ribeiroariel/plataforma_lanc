@@ -111,7 +111,19 @@ export const ENSAIOS_DIA: EnsaioDia[] = [
           { nome: "Água ultrapura (q.s.p.)", quantidade: 10, unidade: "mL" },
         ],
         consumoPorAmostraUl: 500,
-        obs: "Amostra e branco levam TCA. Dissolver e completar q.s.p. — nunca pesar no volume final.",
+        obs: "Amostra e branco levam TCA. Dissolver o TCA em parte da água e completar até o volume final na proveta ou no balão — não somar a água ao TCA.",
+      },
+      {
+        nome: "Solução de lavagem — etanol P.A. + acetato de etila (1:1)",
+        tipo: "escala",
+        // 1.000 µL por tubo em cada uma das 3 lavagens = 3 mL/tubo; para 10
+        // tubos com +10%: 33 mL (16,5 + 16,5).
+        componentesBase10: [
+          { nome: "Etanol P.A.", quantidade: 16.5, unidade: "mL" },
+          { nome: "Acetato de etila", quantidade: 16.5, unidade: "mL" },
+        ],
+        consumoPorAmostraUl: 3000,
+        obs: "Solução única para as lavagens (1.000 µL por tubo em cada). Receita para 3 lavagens; no checklist do teste ela acompanha o nº de lavagens escolhido. Misturar volumes iguais. Inflamável — capela, frasco bem fechado; preparar no dia.",
       },
       {
         nome: "Guanidina 6 M",
@@ -119,7 +131,7 @@ export const ENSAIOS_DIA: EnsaioDia[] = [
         componentesMinimo: [
           { nome: "Cloridrato de guanidina", quantidade: 14.33, unidade: "g" },
         ],
-        solvente: "Tampão fosfato de potássio 20 mM pH 2,3 (q.s.p. 25 mL)",
+        solvente: "Tampão fosfato de potássio 20 mM pH 2,3 — completar até 25 mL na proveta/balão (não somar 25 mL à guanidina)",
         consumoPorAmostraUl: 600,
         obs: "Preparar no dia. A receita mínima (25 mL) cobre ~40 tubos; para mais, preparar múltiplos lotes.",
       },

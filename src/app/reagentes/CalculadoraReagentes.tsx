@@ -122,9 +122,9 @@ export default function CalculadoraReagentes() {
 
           <p className="mt-3 text-xs leading-relaxed text-ink">
             {reagente.qsp
-              ? `Dissolver em um volume menor de ${solvente} e completar q.s.p. até ${fmtVol(
+              ? `Dissolver os componentes em parte do volume de ${solvente} (cerca de 80%) e completar com ${solvente} até ${fmtVol(
                   volumeMl
-                )} em balão volumétrico.`
+                )} na proveta ou no balão volumétrico. O volume final é ${fmtVol(volumeMl)} — não somar ${fmtVol(volumeMl)} de solvente aos sólidos.`
               : `Dissolver em ${fmtVol(volumeMl)} de ${solvente}.`}
             {reagente.ph && ` Ajustar pH ${reagente.ph}.`}
           </p>

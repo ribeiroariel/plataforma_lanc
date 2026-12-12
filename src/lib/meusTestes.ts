@@ -125,7 +125,8 @@ export async function carregarMeusTestes(usuarioId: string): Promise<MeuTeste[]>
       papel,
       status: row.status,
       encerrado: row.encerrado,
-      confirmados: doTeste.filter((r) => r.confirmado).length,
+      // Ratos distintos (repetição de amostra não conta duas vezes).
+      confirmados: new Set(doTeste.filter((r) => r.confirmado).map((r) => r.rato)).size,
       colegas: colegas
         .filter((c) => c.projeto_teste_id === row.id)
         .map((c) => ({ nome: c.nome, papel: c.papel }))

@@ -256,9 +256,27 @@ export default async function PaginaResultado({
     };
   }
 
+  // Carboniladas: nº de lavagens escolhido (consulta à parte — sem a migração
+  // 2026-12-11 a coluna não existe e vale o padrão de 3).
+  const { data: lavRow, error: erroLav } = await supabase
+    .from("projeto_testes")
+    .select("n_lavagens")
+    .eq("id", projetoTeste.id)
+    .maybeSingle();
+  const nLavagens = !erroLav
+    ? ((lavRow as { n_lavagens?: number | null } | null)?.n_lavagens ?? null)
+    : null;
+
   // --- Progresso (cabeçalho e indicadores das abas) ---
-  const totalPassos = procedimentoDoSlug(projetoTeste.teste_slug)?.length ?? 0;
-  const passosFeitos = (passos ?? []).filter((p) => p.feito).length;
+  const passosDoTeste = procedimentoDoSlug(projetoTeste.teste_slug, { lavagens: nLavagens }) ?? [];
+  const totalPassos = passosDoTeste.length;
+  const idsPassos = new Set(passosDoTeste.map((p) => p.id));
+  // Teste encerrado conta o procedimento como completo (passos novos que
+  // entrarem depois no checklist não deixam um teste fechado "pela metade").
+  // Só contam passos que existem hoje no checklist deste teste.
+  const passosFeitos = projetoTeste.encerrado
+    ? totalPassos
+    : (passos ?? []).filter((p) => p.feito && idsPassos.has(p.passo_id)).length;
   const ratosConfirmados = (resultados ?? []).filter(
     (r) => r.confirmado && roster.some((x) => String(x.numero) === r.rato)
   ).length;
@@ -529,6 +547,8 @@ export default async function PaginaResultado({
                 slug={projetoTeste.teste_slug}
                 estado={estadoPassos}
                 podeMarcar={podeEditar}
+                lavagens={nLavagens}
+                podeDefinirLavagens={(souResponsavel || souCoautor) && !encerrado}
               />
               </>
             ),
