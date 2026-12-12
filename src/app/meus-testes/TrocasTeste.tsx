@@ -196,21 +196,29 @@ export default function TrocasTeste({
         {meusTestes.length === 0 ? (
           <p className="mt-3 text-sm text-ink-soft">Você não tem testes em aberto para trocar.</p>
         ) : (
-          <div className="mt-4 grid max-w-2xl gap-3">
+          <div className="mt-4 grid max-w-2xl gap-3 [&>*]:min-w-0">
             <label className="flex flex-col gap-1 text-xs text-ink-soft">
               Meu teste
               <select
                 value={origem}
                 onChange={(e) => escolherOrigem(e.target.value)}
-                className={INPUT_SM}
+                className={`${INPUT_SM} w-full`}
               >
                 <option value="">Escolha…</option>
                 {meusTestes.map((t) => (
                   <option key={t.id} value={t.id}>
-                    {t.rotulo} — {t.projetoNome}
+                    {t.rotulo}
                   </option>
                 ))}
               </select>
+              {origem && (
+                // Nome completo do teste e do projeto, quebrando a linha (a
+                // lista suspensa corta texto longo).
+                <span className="text-[11px] leading-snug text-ink">
+                  {meusTestes.find((t) => t.id === origem)?.rotulo}
+                  <span className="text-ink-soft"> · {meusTestes.find((t) => t.id === origem)?.projetoNome}</span>
+                </span>
+              )}
             </label>
 
             {carregando && <p className="text-xs text-ink-soft">Carregando pessoas do projeto…</p>}
@@ -231,7 +239,7 @@ export default function TrocasTeste({
                       setPessoa(e.target.value);
                       setDestino("");
                     }}
-                    className={INPUT_SM}
+                    className={`${INPUT_SM} w-full`}
                   >
                     <option value="">Escolha…</option>
                     {pessoas.map(([id, nome]) => (
@@ -248,7 +256,7 @@ export default function TrocasTeste({
                     <select
                       value={destino}
                       onChange={(e) => setDestino(e.target.value)}
-                      className={INPUT_SM}
+                      className={`${INPUT_SM} w-full`}
                     >
                       <option value="">Nada — só passar o meu teste</option>
                       {testesDaPessoa.map((o) => (
@@ -269,7 +277,7 @@ export default function TrocasTeste({
                       value={mensagem}
                       onChange={(e) => setMensagem(e.target.value)}
                       placeholder="ex.: não consigo ir na quinta"
-                      className={INPUT_SM}
+                      className={`${INPUT_SM} w-full`}
                     />
                   </label>
                 )}

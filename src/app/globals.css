@@ -103,6 +103,16 @@ body {
 body {
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
+  /* Palavra/título muito longo quebra a linha em vez de empurrar a tela
+     para o lado (títulos de projeto, nomes de teste, e-mails). */
+  overflow-wrap: anywhere;
+}
+
+/* Lista suspensa nunca fica mais larga que o espaço disponível: o texto
+   longo da opção é cortado com "…" em vez de esticar a página. */
+select {
+  max-width: 100%;
+  text-overflow: ellipsis;
 }
 
 /* Números tabulares e caixa nas fontes mono (dados de ensaio, datas, contagens)

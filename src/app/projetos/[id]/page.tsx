@@ -370,8 +370,9 @@ export default async function DetalheProjeto({
           }
         />
       )}
-      <div className="grid gap-2 sm:grid-cols-2">
-        {testesDesignados?.map((t) => {
+      {(() => {
+        type Designado = NonNullable<typeof testesDesignados>[number];
+        const cartao = (t: Designado) => {
           const teste = catalogoTestes.find((c) => c.slug === t.teste_slug);
           const souResponsavel = t.responsavel_id === usuario?.id;
           const podeAbrir = souResponsavel || souCoautor || souOrientador;
@@ -437,8 +438,58 @@ export default async function DetalheProjeto({
               {corpo}
             </div>
           );
-        })}
-      </div>
+        };
+        // Separados por leva (com PDF único de cada leva e um geral).
+        const porLeva = new Map<number | null, Designado[]>();
+        for (const t of testesDesignados ?? []) {
+          const lista = porLeva.get(t.leva ?? null) ?? [];
+          lista.push(t);
+          porLeva.set(t.leva ?? null, lista);
+        }
+        const levas = Array.from(porLeva.keys()).sort((x, y) => (x ?? 999) - (y ?? 999));
+        if (levas.length === 0) return null;
+        return (
+          <div className="flex flex-col gap-6">
+            <div className="flex justify-end">
+              <a
+                href={`/projetos/${projeto.id}/impressao`}
+                target="_blank"
+                rel="noopener"
+                className="text-xs text-absorbance hover:underline"
+              >
+                PDF geral (todas as levas) ↗
+              </a>
+            </div>
+            {levas.map((l) => {
+              const lista = porLeva.get(l) ?? [];
+              const encerradosLeva = lista.filter((t) => t.encerrado).length;
+              return (
+                <section key={String(l)}>
+                  <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-b border-rule pb-1">
+                    <h3 className="font-display text-base text-ink">
+                      {l !== null ? `Leva ${l}` : "Sem leva definida"}
+                      <span className="ml-2 font-mono text-[11px] text-ink-soft">
+                        {encerradosLeva}/{lista.length} encerrado(s)
+                      </span>
+                    </h3>
+                    {l !== null && (
+                      <a
+                        href={`/projetos/${projeto.id}/impressao?leva=${l}`}
+                        target="_blank"
+                        rel="noopener"
+                        className="text-xs text-absorbance hover:underline"
+                      >
+                        PDF da leva {l} ↗
+                      </a>
+                    )}
+                  </div>
+                  <div className="grid gap-2 sm:grid-cols-2">{lista.map((t) => cartao(t))}</div>
+                </section>
+              );
+            })}
+          </div>
+        );
+      })()}
       {souCoautor && !projeto.finalizado && (
         <FormularioTeste
           projetoId={projeto.id}
