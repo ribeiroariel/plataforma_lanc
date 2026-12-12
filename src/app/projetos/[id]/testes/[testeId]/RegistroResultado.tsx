@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import {
   CartesianGrid,
   ComposedChart,
@@ -59,9 +59,39 @@ type RascunhoRepeticao = { cols: Record<string, string>; motivo: string };
 
 type Coluna = { key: string; label: string; absorbancia: boolean };
 
+/** Uma célula confirmada na tela e ainda não aceita pelo servidor. */
+type Envio = Parameters<typeof confirmarCelulaServer>[0] & {
+  /** Controle usado no cálculo (SOD/CAT), para mostrar no rato fechado. */
+  controle: { n: number; valor: number | null } | null;
+};
+
+/** O que fica guardado no aparelho (localStorage) enquanto não vai ao banco. */
+type Guardado = {
+  fila?: Envio[];
+  linhas?: Record<string, Record<string, string>>;
+  obs?: Record<string, string>;
+  curva?: Record<string, string>;
+  controleSod?: Record<string, string>;
+  qcCat?: string;
+  brancoReag?: string;
+  repeticoes?: Record<string, RascunhoRepeticao>;
+};
+
+const SEM_CONEXAO = "Sem conexão com o servidor — não foi salvo. Tente de novo.";
+
+/** Server action que não chega ao servidor lança; vira um erro comum da tela. */
+function semConexao(): { erro: string } {
+  return { erro: SEM_CONEXAO };
+}
+
+const preenchidos = (o: Record<string, string>) =>
+  Object.fromEntries(Object.entries(o).filter(([, v]) => v.trim() !== ""));
+
 type Props = {
   projetoId: string;
   projetoTesteId: string;
+  /** Dono do rascunho local: computador do lab é compartilhado. */
+  usuarioId: string;
   statusAtual: "pendente" | "concluido";
   config: ConfigTeste;
   roster: RatoDoRoster[];
@@ -184,6 +214,7 @@ function fmt(v: number | null, casas = 4) {
 export default function RegistroResultado({
   projetoId,
   projetoTesteId,
+  usuarioId,
   statusAtual,
   config,
   roster,
@@ -328,7 +359,19 @@ export default function RegistroResultado({
   const [fechando, setFechando] = useState<string | null>(null);
 
   const [status, setStatus] = useState(statusAtual);
-  const [confirmandoCelula, setConfirmandoCelula] = useState<string | null>(null);
+  // Fila de envio: confirmar põe a célula aqui (travada, com ⏳) e o envio roda
+  // em segundo plano, uma de cada vez e na ordem. Sem internet, a fila espera.
+  const [fila, setFila] = useState<Envio[]>([]);
+  const filaRef = useRef<Envio[]>([]);
+  const enviandoRef = useRef(false);
+  const [semServidor, setSemServidor] = useState(false);
+  // Espelhos do que já foi gravado, para o envio não depender da tela antiga.
+  const confirmadasRef = useRef(confirmadas);
+  const confirmadosRef = useRef(confirmados);
+  // Rascunho no aparelho: só começa a gravar depois de ler o que havia lá.
+  const chaveLocal = `lanc:registro:${projetoTesteId}:${usuarioId}`;
+  const [restaurado, setRestaurado] = useState(false);
+  const [falhaLocal, setFalhaLocal] = useState(false);
   const [alterandoStatus, setAlterandoStatus] = useState(false);
   const [mensagem, setMensagem] = useState<string | null>(null);
   const [erroCelula, setErroCelula] = useState<Record<string, string>>({});
@@ -338,8 +381,10 @@ export default function RegistroResultado({
   const editavel = (rato: string) => podeRegistrar && !confirmados.has(rato);
   const celulaConfirmada = (rato: string, key: string) =>
     confirmados.has(rato) || (confirmadas[rato]?.has(key) ?? false);
+  const celulaNaFila = (rato: string, key: string) =>
+    fila.some((e) => e.rato === rato && e.colKey === key);
   const celulaEditavel = (rato: string, key: string) =>
-    podeRegistrar && !celulaConfirmada(rato, key);
+    podeRegistrar && !celulaConfirmada(rato, key) && !celulaNaFila(rato, key);
 
   // Mescla o que a planilha do Tecan preencheu na tabela, sem tocar em ratos
   // já confirmados (esses estão travados). O bolsista ainda confere e confirma.
@@ -352,7 +397,8 @@ export default function RegistroResultado({
         if (confirmados.has(rato)) continue;
         const alvo = { ...(novo[rato] ?? {}) };
         for (const [k, v] of Object.entries(cols)) {
-          if (confirmadas[rato]?.has(k)) continue; // não sobrescreve célula confirmada
+          // não sobrescreve célula confirmada nem a que está sendo enviada
+          if (confirmadas[rato]?.has(k) || celulaNaFila(rato, k)) continue;
           alvo[k] = v;
         }
         novo[rato] = alvo;
@@ -381,7 +427,7 @@ export default function RegistroResultado({
       projetoId,
       projetoTesteId,
       valor: v.toFixed(3),
-    });
+    }).catch(semConexao);
     setConfirmandoBranco(false);
     if ("erro" in res) {
       setBrancoReagErro(res.erro);
@@ -462,7 +508,7 @@ export default function RegistroResultado({
     };
     const lista = [...controles, novo];
     setGravandoCtrl(true);
-    const r = await salvarControlesSessao({ projetoId, projetoTesteId, controles: lista });
+    const r = await salvarControlesSessao({ projetoId, projetoTesteId, controles: lista }).catch(semConexao);
     setGravandoCtrl(false);
     if ("erro" in r && !r.erro.startsWith("Falta rodar")) {
       setErroCtrl(r.erro);
@@ -481,7 +527,7 @@ export default function RegistroResultado({
     setErroCtrl(null);
     const lista = controles.slice(0, -1);
     setGravandoCtrl(true);
-    const r = await salvarControlesSessao({ projetoId, projetoTesteId, controles: lista });
+    const r = await salvarControlesSessao({ projetoId, projetoTesteId, controles: lista }).catch(semConexao);
     setGravandoCtrl(false);
     if ("erro" in r) {
       setErroCtrl(r.erro);
@@ -583,11 +629,88 @@ export default function RegistroResultado({
     return sessao;
   }
 
-  // Confirma UMA célula: normaliza o valor, grava só ela no banco e trava.
+  function mudarFila(f: (p: Envio[]) => Envio[]) {
+    filaRef.current = f(filaRef.current);
+    setFila(filaRef.current);
+  }
+
+  function marcarGravada(rato: string, key: string) {
+    confirmadasRef.current = {
+      ...confirmadasRef.current,
+      [rato]: new Set(confirmadasRef.current[rato]).add(key),
+    };
+    setConfirmadas(confirmadasRef.current);
+  }
+
+  function marcarFechado(rato: string) {
+    confirmadosRef.current = new Set(confirmadosRef.current).add(rato);
+    setConfirmados(confirmadosRef.current);
+  }
+
+  // Envia a fila, uma célula por vez. Se o servidor não responder, para e
+  // deixa tudo na fila (tenta de novo ao voltar a internet e a cada 20 s).
+  async function enviarFila() {
+    if (enviandoRef.current || !podeRegistrar) return;
+    enviandoRef.current = true;
+    let gravou = false;
+    try {
+      while (filaRef.current.length > 0) {
+        const { controle, ...dados } = filaRef.current[0];
+        const { rato, colKey } = dados;
+        const chave = `${rato}:${colKey}`;
+        // Só fecha o rato se as outras células dele chegaram mesmo ao banco
+        // (uma anterior pode ter sido recusada).
+        const gravadas = confirmadasRef.current[rato];
+        const completa =
+          dados.completa &&
+          colunas.every((c) => c.key === colKey || gravadas?.has(c.key));
+        let res: Awaited<ReturnType<typeof confirmarCelulaServer>>;
+        try {
+          res = await confirmarCelulaServer({ ...dados, completa });
+        } catch {
+          setSemServidor(true);
+          break;
+        }
+        setSemServidor(false);
+        mudarFila((p) => p.slice(1));
+        if ("erro" in res) {
+          const { erro, salvo } = res;
+          setErroCelula((p) => ({ ...p, [chave]: erro }));
+          if (salvo !== undefined) {
+            // Vale o que já está no banco. O valor calculado dos envios deste
+            // rato usou o número antigo: não fecha sozinho, a pessoa confere.
+            setCelula(rato, colKey, salvo);
+            marcarGravada(rato, colKey);
+            mudarFila((p) => p.map((e) => (e.rato === rato ? { ...e, completa: false } : e)));
+          }
+          if (res.ratoFechado) marcarFechado(rato);
+          continue;
+        }
+        gravou = true;
+        marcarGravada(rato, colKey);
+        if (completa || res.ratoFechado) {
+          marcarFechado(rato);
+          if (controle) setCtrlDoRato((p) => ({ ...p, [rato]: controle }));
+        }
+      }
+    } finally {
+      enviandoRef.current = false;
+    }
+    if (gravou) void atualizarTempo(confirmadosRef.current);
+  }
+
+  // Confirma UMA célula: normaliza o valor, trava e põe na fila de envio.
   // Se for a última célula que faltava na linha, fecha também o valor
   // calculado e marca o rato inteiro como confirmado.
-  async function confirmarCelula(rato: string, col: Coluna) {
+  function confirmarCelula(rato: string, col: Coluna) {
     const chave = `${rato}:${col.key}`;
+    // Enter duas vezes, ou Enter + clique: a célula já foi.
+    if (
+      confirmadosRef.current.has(rato) ||
+      confirmadasRef.current[rato]?.has(col.key) ||
+      filaRef.current.some((e) => e.rato === rato && e.colKey === col.key)
+    )
+      return;
     setErroCelula((p) => ({ ...p, [chave]: "" }));
 
     const bruto = linhas[rato]?.[col.key] ?? "";
@@ -620,13 +743,12 @@ export default function RegistroResultado({
       setCelula(rato, col.key, valor);
     }
 
-    const jaConf = new Set(confirmadas[rato] ?? []);
-    jaConf.add(col.key);
-    // Diluição é opcional: em branco = sem diluição (1). Sem isto, quem só
-    // confirmava a absorbância deixava o rato sem valor (Lowry "0/27").
-    const completa = colunas.every(
-      (c) => jaConf.has(c.key) || (c.key === "dil" && (linhas[rato]?.dil ?? "").trim() === "")
-    );
+    const jaConf = new Set(confirmadasRef.current[rato]).add(col.key);
+    for (const e of filaRef.current) if (e.rato === rato) jaConf.add(e.colKey);
+    // A diluição também precisa de confirmação (Enter em branco = 1): fechar só
+    // com a absorbância travava o rato com diluição 1 antes de a pessoa digitar
+    // a dela. Quem pula a diluição vê o rato no aviso "Fechar rato" acima.
+    const completa = colunas.every((c) => jaConf.has(c.key));
 
     let valorCalc: number | null = null;
     let dentro: boolean | null = null;
@@ -648,36 +770,27 @@ export default function RegistroResultado({
     const r = roster.find((x) => String(x.numero) === rato);
     if (!r) return;
 
-    setConfirmandoCelula(chave);
-    const res = await confirmarCelulaServer({
-      projetoId,
-      projetoTesteId,
-      rato,
-      grupoId: r.grupoId,
-      tipo: config.familia,
-      colKey: col.key,
-      valor,
-      sessao: montarSessao(),
-      completa,
-      valorCalculado: valorCalc,
-      dentroDoPadrao: dentro,
-      observacoes: obs[rato] ?? null,
-    });
-    setConfirmandoCelula(null);
-    if ("erro" in res) {
-      setErroCelula((p) => ({ ...p, [chave]: res.erro }));
-      return;
-    }
-    setConfirmadas((prev) => ({ ...prev, [rato]: jaConf }));
+    mudarFila((p) => [
+      ...p,
+      {
+        projetoId,
+        projetoTesteId,
+        rato,
+        grupoId: r.grupoId,
+        tipo: config.familia,
+        colKey: col.key,
+        valor,
+        sessao: montarSessao(),
+        completa,
+        valorCalculado: valorCalc,
+        dentroDoPadrao: dentro,
+        observacoes: obs[rato] ?? null,
+        controle: usaControles && ativo ? { n: ativo.n, valor: ativo.valor } : null,
+      },
+    ]);
     setAvisoCelula((p) => ({ ...p, [chave]: "" }));
-    const fechados = new Set(confirmados);
-    if (completa) fechados.add(rato);
-    if (completa) setConfirmados(fechados);
-    if (completa && usaControles && ativo) {
-      setCtrlDoRato((p) => ({ ...p, [rato]: { n: ativo.n, valor: ativo.valor } }));
-    }
     focarProxima(rato, col.key);
-    void atualizarTempo(fechados);
+    void enviarFila();
   }
 
   // Depois de confirmar, o cursor vai para a próxima célula aberta (mesma
@@ -696,7 +809,7 @@ export default function RegistroResultado({
     }
   }
 
-  // Valor digitado e ainda não confirmado não é salvo: avisa antes de sair.
+  // Digitado e ainda não confirmado: fica só no rascunho deste aparelho.
   const temNaoConfirmado = useMemo(
     () =>
       Object.entries(linhas).some(([rato, cols]) =>
@@ -706,14 +819,17 @@ export default function RegistroResultado({
       ),
     [linhas, confirmadas, confirmados]
   );
+  // Avisa antes de sair só quando há leitura a caminho do banco (ou quando o
+  // navegador não deixa guardar o rascunho e sair perderia o que foi digitado).
+  const avisarSaida = fila.length > 0 || (falhaLocal && temNaoConfirmado);
   useEffect(() => {
-    if (!temNaoConfirmado) return;
+    if (!avisarSaida) return;
     const aviso = (e: BeforeUnloadEvent) => {
       e.preventDefault();
     };
     window.addEventListener("beforeunload", aviso);
     return () => window.removeEventListener("beforeunload", aviso);
-  }, [temNaoConfirmado]);
+  }, [avisarSaida]);
 
   // Rato com todas as leituras já gravadas mas sem o valor fechado (ficou
   // preso pelo bug da curva não recarregada): fecha agora com a sessão atual.
@@ -722,7 +838,12 @@ export default function RegistroResultado({
     .filter(
       (rato) =>
         !confirmados.has(rato) &&
-        colunas.every((c) => confirmadas[rato]?.has(c.key) || c.key === "dil")
+        !fila.some((e) => e.rato === rato) &&
+        colunas.every(
+          (c) =>
+            confirmadas[rato]?.has(c.key) ||
+            (c.key === "dil" && (linhas[rato]?.dil ?? "").trim() === "")
+        )
     );
 
   async function fechar(rato: string) {
@@ -745,18 +866,17 @@ export default function RegistroResultado({
       sessao: montarSessao(),
       valorCalculado: valorCalc,
       dentroDoPadrao: qcSessaoOk,
-    });
+    }).catch(semConexao);
     setFechando(null);
     if ("erro" in res) {
       setErroCelula((p) => ({ ...p, [`${rato}:fechar`]: res.erro }));
       return;
     }
-    const fechados = new Set(confirmados).add(rato);
-    setConfirmados(fechados);
+    marcarFechado(rato);
     if (usaControles && ativo) {
       setCtrlDoRato((p) => ({ ...p, [rato]: { n: ativo.n, valor: ativo.valor } }));
     }
-    void atualizarTempo(fechados);
+    void atualizarTempo(confirmadosRef.current);
   }
 
   // --- Repetições (duplicatas) de amostra ---
@@ -827,7 +947,7 @@ export default function RegistroResultado({
       sessao: montarSessao(),
       valorCalculado: valorCalc,
       motivo: rasc.motivo,
-    });
+    }).catch(semConexao);
     setSalvandoRep(null);
     if ("erro" in res) {
       setErroRep((p) => ({ ...p, [rato]: res.erro }));
@@ -846,6 +966,100 @@ export default function RegistroResultado({
     ]);
     fecharRascunho(rato);
   }
+
+  // --- Rascunho no aparelho ---
+  // Ao abrir: devolve o que ficou digitado (só onde o banco ainda não tem
+  // valor) e retoma a fila de envio.
+  function restaurarLocal() {
+    let g: Guardado = {};
+    try {
+      g = JSON.parse(localStorage.getItem(chaveLocal) ?? "{}") ?? {};
+    } catch {
+      setFalhaLocal(true);
+    }
+    const gravada = (rato: string, key: string) =>
+      confirmadosRef.current.has(rato) || (confirmadasRef.current[rato]?.has(key) ?? false);
+    // O que o banco já tem sai da fila: o envio chegou, só a resposta se perdeu.
+    const filaSalva = (g.fila ?? []).filter((e) => !gravada(e.rato, e.colKey));
+    if (filaSalva.length > 0) mudarFila(() => filaSalva);
+    const celulas: [string, string, string][] = filaSalva.map((e) => [e.rato, e.colKey, e.valor]);
+    if (podeRegistrar) {
+      for (const [rato, cols] of Object.entries(g.linhas ?? {}))
+        for (const [k, v] of Object.entries(cols)) if (!gravada(rato, k)) celulas.push([rato, k, v]);
+      const soVazios = (salvo?: Record<string, string>) => (p: Record<string, string>) => ({
+        ...(salvo ?? {}),
+        ...preenchidos(p),
+      });
+      setObs(soVazios(g.obs));
+      setCurva(soVazios(g.curva));
+      setControleSod(soVazios(g.controleSod));
+      setQcCat((p) => p || (g.qcCat ?? ""));
+      setBrancoReag((p) => p || (g.brancoReag ?? ""));
+      setRascunhos((p) => ({ ...(g.repeticoes ?? {}), ...p }));
+    }
+    for (const [rato, k, v] of celulas) setCelula(rato, k, v);
+    setRestaurado(true);
+    void enviarFila();
+  }
+  useEffect(() => {
+    const t = setTimeout(restaurarLocal, 0);
+    return () => clearTimeout(t);
+    // Só na montagem.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // A cada mudança: guarda o que ainda não está no banco. Quem só consulta o
+  // teste (ou um teste encerrado) não mexe no que está guardado.
+  useEffect(() => {
+    if (!restaurado || !podeRegistrar) return;
+    const naoGravadas: Record<string, Record<string, string>> = {};
+    for (const [rato, cols] of Object.entries(linhas)) {
+      if (confirmados.has(rato)) continue;
+      const faltam = Object.fromEntries(
+        Object.entries(preenchidos(cols)).filter(([k]) => !confirmadas[rato]?.has(k))
+      );
+      if (Object.keys(faltam).length > 0) naoGravadas[rato] = faltam;
+    }
+    const g: Guardado = {
+      fila,
+      linhas: naoGravadas,
+      obs: Object.fromEntries(Object.entries(preenchidos(obs)).filter(([rato]) => !confirmados.has(rato))),
+      curva: preenchidos(curva),
+      controleSod: preenchidos(controleSod),
+      qcCat,
+      brancoReag: brancoReagConf ? "" : brancoReag,
+      repeticoes: rascunhos,
+    };
+    const vazio = Object.values(g).every((v) => Object.keys(v).length === 0);
+    let falhou = false;
+    try {
+      if (vazio) localStorage.removeItem(chaveLocal);
+      else localStorage.setItem(chaveLocal, JSON.stringify(g));
+    } catch {
+      falhou = true;
+    }
+    if (falhou !== falhaLocal) setTimeout(() => setFalhaLocal(falhou), 0);
+  }, [
+    restaurado, podeRegistrar, chaveLocal, falhaLocal, linhas, confirmados, confirmadas, fila, obs,
+    curva, controleSod, qcCat, brancoReag, brancoReagConf, rascunhos,
+  ]);
+
+  // Reenvio: quando a internet volta e, por garantia, a cada 20 s.
+  const enviarFilaRef = useRef(enviarFila);
+  useEffect(() => {
+    enviarFilaRef.current = enviarFila;
+  });
+  const temFila = fila.length > 0;
+  useEffect(() => {
+    if (!temFila) return;
+    const tentar = () => void enviarFilaRef.current();
+    window.addEventListener("online", tentar);
+    const t = setInterval(tentar, 20_000);
+    return () => {
+      window.removeEventListener("online", tentar);
+      clearInterval(t);
+    };
+  }, [temFila]);
 
   async function alternarStatus() {
     const novo = status === "concluido" ? "pendente" : "concluido";
@@ -890,6 +1104,40 @@ export default function RegistroResultado({
           Digite a absorbância como número inteiro — 100 vira 0,100; 1240 vira
           1,240.
         </span>
+      </div>
+
+      <div aria-live="polite" className="mb-4 text-xs empty:hidden">
+        {fila.length > 0 && !podeRegistrar ? (
+          <p className="rounded border border-alerta/40 bg-alerta/[0.06] p-3 text-alerta">
+            Este teste não aceita mais registro, e estas leituras confirmadas neste aparelho não
+            chegaram ao site:{" "}
+            {fila
+              .map((e) => `rato ${e.rato}, ${colunas.find((c) => c.key === e.colKey)?.label ?? e.colKey}: ${e.valor}`)
+              .join("; ")}
+            . Anote antes de limpar o navegador.
+          </p>
+        ) : fila.length > 0 && semServidor ? (
+          <p className="rounded border border-reagent/40 bg-reagent/[0.07] p-3 text-ink">
+            {fila.length === 1 ? "1 leitura aguardando" : `${fila.length} leituras aguardando`} conexão.
+            Está tudo guardado neste aparelho e será enviado sozinho. Se a internet já voltou e o
+            aviso continua, recarregue a página.{" "}
+            <button
+              type="button"
+              onClick={() => void enviarFila()}
+              className="text-signal underline-offset-4 hover:underline"
+            >
+              Enviar agora
+            </button>
+          </p>
+        ) : falhaLocal && podeRegistrar ? (
+          <p className="text-alerta">
+            Este navegador não deixa guardar rascunho: o que não for confirmado se perde ao sair.
+          </p>
+        ) : temNaoConfirmado && restaurado && podeRegistrar && fila.length === 0 ? (
+          <p className="text-ink-soft">
+            Rascunho salvo neste aparelho. Confirme com ✓ ou Enter para gravar no site.
+          </p>
+        ) : null}
       </div>
 
       {podeRegistrar && (
@@ -993,7 +1241,7 @@ export default function RegistroResultado({
           <p className="text-ink">
             {ratosPresos.length === 1 ? "1 rato tem" : `${ratosPresos.length} ratos têm`} todas as
             leituras gravadas, mas o valor não fechou
-            {config.familia === "curva" ? " (faltava a curva padrão)" : config.familia !== "simples" ? " (faltava o controle da sessão)" : ""}.
+            {config.familia === "curva" ? " (falta a curva padrão ou a diluição; em branco, a diluição conta como 1)" : config.familia !== "simples" ? " (faltava o controle da sessão)" : ""}.
             {config.familia !== "simples" && " Confira os dados da sessão acima e feche:"}
           </p>
           <div className="mt-2 flex flex-wrap gap-2">
@@ -1098,13 +1346,19 @@ export default function RegistroResultado({
                               >
                                 ✓
                               </span>
+                            ) : celulaNaFila(rato, c.key) ? (
+                              <span
+                                title={semServidor ? "aguardando internet" : "salvando"}
+                                className="text-xs text-reagent"
+                              >
+                                ⏳
+                              </span>
                             ) : (
                               <button
                                 type="button"
                                 title="confirmar célula"
                                 onClick={() => confirmarCelula(rato, c)}
-                                disabled={confirmandoCelula === chaveCel}
-                                className="rounded border border-rule px-1 text-xs leading-none text-ink-soft transition-colors hover:border-signal hover:text-signal disabled:opacity-50"
+                                className="rounded border border-rule px-1 text-xs leading-none text-ink-soft transition-colors hover:border-signal hover:text-signal"
                               >
                                 ✓
                               </button>
@@ -1274,8 +1528,8 @@ export default function RegistroResultado({
         <div className="mt-4 space-y-1">
           <p className="max-w-2xl text-xs leading-relaxed text-ink-soft">
             Digite a leitura e aperte Enter (ou o ✓): a célula é gravada,
-            travada, e o cursor vai para a próxima. Só o que foi confirmado fica
-            salvo, e depois de gravado não dá para alterar.
+            travada, e o cursor vai para a próxima. Depois de gravado não dá para
+            alterar. O que ainda não foi confirmado fica guardado só neste aparelho.
           </p>
           {mensagem && <p className="text-sm text-alerta">{mensagem}</p>}
         </div>

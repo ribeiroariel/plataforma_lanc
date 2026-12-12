@@ -580,6 +580,7 @@ export default async function PaginaResultado({
                 <RegistroResultado
                   projetoId={projetoId}
                   projetoTesteId={projetoTeste.id}
+                  usuarioId={usuario?.id ?? ""}
                   statusAtual={projetoTeste.status}
                   config={config}
                   roster={roster}
