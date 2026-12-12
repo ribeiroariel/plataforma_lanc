@@ -33,10 +33,24 @@ function Grade({ itens, vazio }: { itens: MeuTeste[]; vazio: string }) {
               Abrir projeto
             </Link>
           </div>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {lista.map((t) => (
-              <CartaoTeste key={t.id} t={t} />
-            ))}
+          {/* Dentro do projeto, separados por leva. */}
+          <div className="flex flex-col gap-4">
+            {Array.from(new Set(lista.map((t) => t.leva ?? null)))
+              .sort((x, y) => (x ?? 999) - (y ?? 999))
+              .map((l) => (
+                <div key={String(l)}>
+                  <p className="mb-1.5 text-xs font-medium text-ink-soft">
+                    {l !== null ? `Leva ${l}` : "Sem leva definida"}
+                  </p>
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    {lista
+                      .filter((t) => (t.leva ?? null) === l)
+                      .map((t) => (
+                        <CartaoTeste key={t.id} t={t} />
+                      ))}
+                  </div>
+                </div>
+              ))}
           </div>
         </section>
       ))}
