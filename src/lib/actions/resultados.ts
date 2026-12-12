@@ -470,7 +470,9 @@ export async function confirmarBrancoReagente(dados: {
 
   const atual = (pt.branco_reagente ?? {}) as Record<string, string>;
   if (atual.abs !== undefined) {
-    return { erro: "O branco do reagente já foi confirmado." };
+    // Reenvio do mesmo valor (a resposta se perdeu na rede) não é erro.
+    if (Number(atual.abs) === Number(valor.toFixed(3))) return { sucesso: true };
+    return { erro: `O branco do reagente já foi confirmado com ${atual.abs}. Recarregue a página.` };
   }
 
   const { error } = await supabase
