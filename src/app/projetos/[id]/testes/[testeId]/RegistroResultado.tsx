@@ -163,6 +163,19 @@ function slopeMinLinha(tempos: number[], linha: Record<string, string>) {
   return regressaoLinear(pontos).inclinacao * 60;
 }
 
+/** Fator de diluição: "1" → 1, "10" → 10, "1:50" → 50, vazio → 1. */
+function fatorDiluicao(bruto: string | undefined): number {
+  const t = (bruto ?? "").trim().replace(",", ".");
+  const razao = t.match(/^(\d+(?:\.\d+)?)\s*[:/]\s*(\d+(?:\.\d+)?)$/);
+  if (razao) {
+    const a = Number(razao[1]);
+    const b = Number(razao[2]);
+    return a > 0 && b > 0 ? b / a : 1;
+  }
+  const v = parseFloat(t);
+  return Number.isFinite(v) && v > 0 ? v : 1;
+}
+
 function fmt(v: number | null, casas = 4) {
   if (v === null || Number.isNaN(v)) return "—";
   return v.toFixed(casas);
@@ -521,7 +534,7 @@ export default function RegistroResultado({
     }
     if (config.familia === "curva") {
       const abs = absReal(linha.abs ?? "");
-      const dil = parseFloat((linha.dil ?? "").replace(",", ".")) || 1;
+      const dil = fatorDiluicao(linha.dil);
       if (Number.isNaN(abs) || !regressaoCurva || regressaoCurva.inclinacao === 0)
         return null;
       const ug = (abs - regressaoCurva.intercepto) / regressaoCurva.inclinacao;
@@ -609,7 +622,11 @@ export default function RegistroResultado({
 
     const jaConf = new Set(confirmadas[rato] ?? []);
     jaConf.add(col.key);
-    const completa = colunas.every((c) => jaConf.has(c.key));
+    // Diluição é opcional: em branco = sem diluição (1). Sem isto, quem só
+    // confirmava a absorbância deixava o rato sem valor (Lowry "0/27").
+    const completa = colunas.every(
+      (c) => jaConf.has(c.key) || (c.key === "dil" && (linhas[rato]?.dil ?? "").trim() === "")
+    );
 
     let valorCalc: number | null = null;
     let dentro: boolean | null = null;
@@ -704,7 +721,8 @@ export default function RegistroResultado({
     .map((r) => String(r.numero))
     .filter(
       (rato) =>
-        !confirmados.has(rato) && colunas.every((c) => confirmadas[rato]?.has(c.key))
+        !confirmados.has(rato) &&
+        colunas.every((c) => confirmadas[rato]?.has(c.key) || c.key === "dil")
     );
 
   async function fechar(rato: string) {

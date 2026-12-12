@@ -29,7 +29,14 @@ export type PassoProcedimento = {
    * branco (HCl) ficam em 1×.
    */
   dobraBranco?: boolean;
+  /** Nº da lavagem (carboniladas): o passo só aparece se o teste usa ≥ esse nº de lavagens. */
+  lavagem?: number;
 };
+
+/** Nº de lavagens com etanol + acetato de etila no carboniladas (padrão do manual: 3). */
+export const LAVAGENS_PADRAO = 3;
+export const LAVAGENS_MIN = 1;
+export const LAVAGENS_MAX = 4;
 
 // Centrifugação padrão do carboniladas (valores reais das centrífugas do LANC).
 const CENTRIFUGA =
@@ -64,10 +71,10 @@ function carboniladas(pipetagem: PassoProcedimento): PassoProcedimento[] {
     {
       id: "carbonil-prep-lavagem",
       texto:
-        "Preparar a solução de lavagem: etanol P.A. + acetato de etila 1:1 (v/v), numa solução única — assim cada lavagem é uma pipetagem só (1.000 µL).",
+        "Preparar a solução de lavagem: etanol P.A. + acetato de etila 1:1 (v/v), numa solução única — assim cada lavagem é uma pipetagem só (1.000 µL por tubo).",
       reagenteDia: "Solução de lavagem — etanol P.A. + acetato de etila (1:1)",
       dobraBranco: true,
-      obs: "Inflamável — preparar na capela, frasco bem fechado. Usada nas 3 lavagens, na amostra e no branco.",
+      obs: "Inflamável — preparar na capela, frasco bem fechado. Usada em todas as lavagens, na amostra e no branco (a receita acompanha o nº de lavagens escolhido).",
     },
     {
       id: "carbonil-qc-dnph",
@@ -87,16 +94,24 @@ function carboniladas(pipetagem: PassoProcedimento): PassoProcedimento[] {
     },
     {
       id: "carbonil-lavagem-1",
+      lavagem: 1,
       texto: `1ª lavagem: ressuspender o pellet em 1.000 µL da solução de lavagem (etanol P.A. + acetato de etila 1:1). Vortexar. ${CENTRIFUGA}. Descartar o sobrenadante.`,
       obs: "Etanol e acetato de etila são inflamáveis — na capela/copa química, com EPI.",
     },
     {
       id: "carbonil-lavagem-2",
+      lavagem: 2,
       texto: `2ª lavagem: ressuspender o pellet em 1.000 µL da solução de lavagem (etanol P.A. + acetato de etila 1:1). Vortexar. ${CENTRIFUGA}. Descartar o sobrenadante.`,
     },
     {
       id: "carbonil-lavagem-3",
+      lavagem: 3,
       texto: `3ª lavagem: ressuspender o pellet em 1.000 µL da solução de lavagem (etanol P.A. + acetato de etila 1:1). Vortexar. ${CENTRIFUGA}. Descartar o sobrenadante.`,
+    },
+    {
+      id: "carbonil-lavagem-4",
+      lavagem: 4,
+      texto: `4ª lavagem: ressuspender o pellet em 1.000 µL da solução de lavagem (etanol P.A. + acetato de etila 1:1). Vortexar. ${CENTRIFUGA}. Descartar o sobrenadante.`,
     },
     {
       id: "carbonil-guanidina",
@@ -575,8 +590,27 @@ const PROCEDIMENTOS: { prefixos: string[]; passos: PassoProcedimento[] }[] = [
   { prefixos: ["lowry"], passos: LOWRY },
 ];
 
-/** Passos do procedimento deste ensaio, ou null se ainda não catalogado. */
-export function procedimentoDoSlug(slug: string): PassoProcedimento[] | null {
+/**
+ * Passos do procedimento deste ensaio, ou null se ainda não catalogado.
+ * `lavagens` (carboniladas): quantas lavagens com etanol + acetato de etila o
+ * teste usa (1–4, padrão 3) — só esses passos de lavagem aparecem.
+ */
+export function procedimentoDoSlug(
+  slug: string,
+  opcoes?: { lavagens?: number | null }
+): PassoProcedimento[] | null {
+  const passos = procedimentoBase(slug);
+  if (!passos) return null;
+  const n = opcoes?.lavagens ?? LAVAGENS_PADRAO;
+  return passos.filter((p) => !p.lavagem || p.lavagem <= n);
+}
+
+/** O ensaio tem passos de lavagem configuráveis? */
+export function temLavagens(slug: string): boolean {
+  return (procedimentoBase(slug) ?? []).some((p) => p.lavagem);
+}
+
+function procedimentoBase(slug: string): PassoProcedimento[] | null {
   // Pega o match de prefixo mais LONGO (mais específico), ex.: "carboniladas-plasma"
   // ganha de "carboniladas".
   let melhor: { prefixo: string; passos: PassoProcedimento[] } | null = null;

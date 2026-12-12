@@ -491,7 +491,15 @@ export async function encerrarTeste(
   // Tem de ser ANTES de marcar o teste como encerrado: depois disso o banco
   // bloqueia gravações em projeto_teste_passos. Passos já marcados mantêm quem
   // e quando marcou; só os que faltavam entram agora, em nome de quem encerrou.
-  const passos = procedimentoDoSlug(pt.teste_slug) ?? [];
+  const { data: lav } = await supabase
+    .from("projeto_testes")
+    .select("n_lavagens")
+    .eq("id", projetoTesteId)
+    .maybeSingle();
+  const passos =
+    procedimentoDoSlug(pt.teste_slug, {
+      lavagens: (lav as { n_lavagens?: number | null } | null)?.n_lavagens ?? null,
+    }) ?? [];
   if (passos.length > 0) {
     const { data: jaFeitos } = await supabase
       .from("projeto_teste_passos")
@@ -623,6 +631,35 @@ export async function salvarIntervaloControle(dados: {
   }
   if (!data || data.length === 0) {
     return { erro: "Só o responsável pelo teste ou um coautor define o intervalo." };
+  }
+  revalidatePath(`/projetos/${dados.projetoId}/testes/${dados.projetoTesteId}`);
+  return { sucesso: true };
+}
+
+// Carboniladas: quantas lavagens com etanol + acetato de etila (1 a 4). Só o
+// responsável ou um coautor define (policy de update de projeto_testes).
+export async function salvarLavagens(dados: {
+  projetoId: string;
+  projetoTesteId: string;
+  lavagens: number;
+}): Promise<{ erro: string } | { sucesso: true }> {
+  const n = Math.round(dados.lavagens);
+  if (!(n >= 1 && n <= 4)) return { erro: "Escolha de 1 a 4 lavagens." };
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("projeto_testes")
+    .update({ n_lavagens: n })
+    .eq("id", dados.projetoTesteId)
+    .select("id");
+  if (error) {
+    return {
+      erro: /n_lavagens/.test(error.message)
+        ? "Falta rodar a migração 2026-12-11 no Supabase."
+        : "Não foi possível salvar: " + error.message,
+    };
+  }
+  if (!data || data.length === 0) {
+    return { erro: "Só o responsável pelo teste ou um coautor muda o nº de lavagens." };
   }
   revalidatePath(`/projetos/${dados.projetoId}/testes/${dados.projetoTesteId}`);
   return { sucesso: true };

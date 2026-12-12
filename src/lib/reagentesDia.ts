@@ -123,7 +123,7 @@ export const ENSAIOS_DIA: EnsaioDia[] = [
           { nome: "Acetato de etila", quantidade: 16.5, unidade: "mL" },
         ],
         consumoPorAmostraUl: 3000,
-        obs: "Solução única para as 3 lavagens (1.000 µL por tubo em cada). Misturar volumes iguais. Inflamável — capela, frasco bem fechado; preparar no dia.",
+        obs: "Solução única para as lavagens (1.000 µL por tubo em cada). Receita para 3 lavagens; no checklist do teste ela acompanha o nº de lavagens escolhido. Misturar volumes iguais. Inflamável — capela, frasco bem fechado; preparar no dia.",
       },
       {
         nome: "Guanidina 6 M",

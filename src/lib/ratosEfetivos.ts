@@ -125,7 +125,13 @@ export function calcularRatosEfetivos(params: {
     excluidos,
     semIdentificar,
     previstos: roster.length,
-    nEfetivo: Math.max(0, ativos.length - nSem),
+    // Mortes sem número só podem ser ratos SEM leitura: quem tem resultado
+    // estava vivo. Sem isto, um teste completo mostrava "28/27".
+    nEfetivo: Math.max(
+      0,
+      ativos.length -
+        Math.min(nSem, ativos.filter((r) => !comResultado?.has(String(r.numero))).length)
+    ),
   };
 }
 
