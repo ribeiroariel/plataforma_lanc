@@ -1,0 +1,194 @@
+{
+  "ec760c4188": {
+    "larga": {
+      "src": "/protocolos/tabelas/carboniladas-cortex-1-ec760c-larga.png",
+      "largura": 680,
+      "altura": 165
+    },
+    "estreita": {
+      "src": "/protocolos/tabelas/carboniladas-cortex-1-ec760c-estreita.png",
+      "largura": 340,
+      "altura": 125
+    }
+  },
+  "ae840d7479": {
+    "larga": {
+      "src": "/protocolos/tabelas/carboniladas-plasma-1-ae840d-larga.png",
+      "largura": 680,
+      "altura": 249
+    },
+    "estreita": {
+      "src": "/protocolos/tabelas/carboniladas-plasma-1-ae840d-estreita.png",
+      "largura": 340,
+      "altura": 238
+    }
+  },
+  "104492347f": {
+    "larga": {
+      "src": "/protocolos/tabelas/lowry-cortex-1-104492-larga.png",
+      "largura": 680,
+      "altura": 291
+    },
+    "estreita": {
+      "src": "/protocolos/tabelas/lowry-cortex-1-104492-estreita.png",
+      "largura": 340,
+      "altura": 236
+    }
+  },
+  "045b5fa97c": {
+    "larga": {
+      "src": "/protocolos/tabelas/sulfidrilas-np-cortex-1-045b5f-larga.png",
+      "largura": 680,
+      "altura": 165
+    },
+    "estreita": {
+      "src": "/protocolos/tabelas/sulfidrilas-np-cortex-1-045b5f-estreita.png",
+      "largura": 340,
+      "altura": 157
+    }
+  },
+  "e57822e527": {
+    "larga": {
+      "src": "/protocolos/tabelas/sulfidrilas-np-eritrocitos-1-e57822-larga.png",
+      "largura": 680,
+      "altura": 165
+    },
+    "estreita": {
+      "src": "/protocolos/tabelas/sulfidrilas-np-eritrocitos-1-e57822-estreita.png",
+      "largura": 340,
+      "altura": 157
+    }
+  },
+  "833a37febb": {
+    "larga": {
+      "src": "/protocolos/tabelas/tampoes-reagentes-gerais-1-833a37-larga.png",
+      "largura": 680,
+      "altura": 603
+    },
+    "estreita": {
+      "src": "/protocolos/tabelas/tampoes-reagentes-gerais-1-833a37-estreita.png",
+      "largura": 340,
+      "altura": 708
+    }
+  },
+  "1d62657195": {
+    "larga": {
+      "src": "/protocolos/tabelas/tampoes-reagentes-gerais-2-1d6265-larga.png",
+      "largura": 680,
+      "altura": 606
+    },
+    "estreita": {
+      "src": "/protocolos/tabelas/tampoes-reagentes-gerais-2-1d6265-estreita.png",
+      "largura": 340,
+      "altura": 653
+    }
+  },
+  "e17d5e6049": {
+    "larga": {
+      "src": "/protocolos/tabelas/tbars-cortex-1-e17d5e-larga.png",
+      "largura": 680,
+      "altura": 291
+    },
+    "estreita": {
+      "src": "/protocolos/tabelas/tbars-cortex-1-e17d5e-estreita.png",
+      "largura": 340,
+      "altura": 221
+    }
+  },
+  "ec3fcd0ca7": {
+    "larga": {
+      "src": "/protocolos/tabelas/tbars-figado-1-ec3fcd-larga.png",
+      "largura": 680,
+      "altura": 291
+    },
+    "estreita": {
+      "src": "/protocolos/tabelas/tbars-figado-1-ec3fcd-estreita.png",
+      "largura": 340,
+      "altura": 221
+    }
+  },
+  "05342d119b": {
+    "larga": {
+      "src": "/protocolos/tabelas/tbars-plasma-1-05342d-larga.png",
+      "largura": 680,
+      "altura": 291
+    },
+    "estreita": {
+      "src": "/protocolos/tabelas/tbars-plasma-1-05342d-estreita.png",
+      "largura": 340,
+      "altura": 221
+    }
+  },
+  "de6af6a37b": {
+    "larga": {
+      "src": "/protocolos/tabelas/valores-referencia-cerebelo-1-de6af6-larga.png",
+      "largura": 680,
+      "altura": 519
+    },
+    "estreita": {
+      "src": "/protocolos/tabelas/valores-referencia-cerebelo-1-de6af6-estreita.png",
+      "largura": 340,
+      "altura": 563
+    }
+  },
+  "a90dfea788": {
+    "larga": {
+      "src": "/protocolos/tabelas/valores-referencia-cortex-1-a90dfe-larga.png",
+      "largura": 680,
+      "altura": 708
+    },
+    "estreita": {
+      "src": "/protocolos/tabelas/valores-referencia-cortex-1-a90dfe-estreita.png",
+      "largura": 340,
+      "altura": 589
+    }
+  },
+  "ab4aa7537c": {
+    "larga": {
+      "src": "/protocolos/tabelas/valores-referencia-eritrocitos-1-ab4aa7-larga.png",
+      "largura": 680,
+      "altura": 417
+    },
+    "estreita": {
+      "src": "/protocolos/tabelas/valores-referencia-eritrocitos-1-ab4aa7-estreita.png",
+      "largura": 340,
+      "altura": 470
+    }
+  },
+  "a1fb26b1e3": {
+    "larga": {
+      "src": "/protocolos/tabelas/valores-referencia-figado-1-a1fb26-larga.png",
+      "largura": 680,
+      "altura": 645
+    },
+    "estreita": {
+      "src": "/protocolos/tabelas/valores-referencia-figado-1-a1fb26-estreita.png",
+      "largura": 340,
+      "altura": 591
+    }
+  },
+  "306ee1abe6": {
+    "larga": {
+      "src": "/protocolos/tabelas/valores-referencia-plasma-1-306ee1-larga.png",
+      "largura": 680,
+      "altura": 288
+    },
+    "estreita": {
+      "src": "/protocolos/tabelas/valores-referencia-plasma-1-306ee1-estreita.png",
+      "largura": 340,
+      "altura": 322
+    }
+  },
+  "32a26f04fd": {
+    "larga": {
+      "src": "/protocolos/tabelas/valores-referencia-rins-1-32a26f-larga.png",
+      "largura": 680,
+      "altura": 228
+    },
+    "estreita": {
+      "src": "/protocolos/tabelas/valores-referencia-rins-1-32a26f-estreita.png",
+      "largura": 340,
+      "altura": 241
+    }
+  }
+}

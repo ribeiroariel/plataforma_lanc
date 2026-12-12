@@ -30,22 +30,11 @@ IMPORTANTE: o ácido sulfossalicílico (ASS) é usado EXCLUSIVAMENTE para a dete
 Controle de Qualidade — DTNB: o branco do reagente (PBS + DTNB, sem amostra) deve apresentar A₄₁₂ estável e < 0,100 após 30 minutos de incubação no escuro. Se A₄₁₂ > 0,100: a solução de DTNB está contaminada com tióis ou degradada — descartar e preparar nova solução no dia com frasco de DTNB fresco. Coloração amarela intensa antes da reação indica oxidação espontânea — descartar imediatamente.
 Centrifugar as amostras a 1.000 × g por 10 minutos, manter no gelo (NT 805: ≈ 3.300 rpm; centrífuga compacta: ≈ 3.600 rpm).
 Preparar os tubos conforme tabela:
-Componente
-Branco Reagente (µL)
-Branco Amostra (µL)
-Amostra (µL)
-Sobrenadante
-—
-50
-50
-PBS pH 7,4
-1030 (50+980)
-1010 (980+30)
-980
-DTNB 10 mM
-30
-—
-30
+| Componente | Branco Reagente (µL) | Branco Amostra (µL) | Amostra (µL) |
+| --- | --- | --- | --- |
+| Sobrenadante | — | 50 | 50 |
+| PBS pH 7,4 | 1030 (50+980) | 1010 (980+30) | 980 |
+| DTNB 10 mM | 30 | — | 30 |
 Vortexar e incubar à temperatura ambiente, no escuro, por 30 minutos.
 Zerar a 412 nm com água. Ler em cubeta de plástico. Fazer branco de reagente em duplicata.
 12.6. EXPRESSÃO DOS RESULTADOS

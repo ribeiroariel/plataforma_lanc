@@ -13,6 +13,13 @@ Controle de Qualidade — DNPH Plasma: a absorbância do branco da amostra (plas
 25.4. PROCEDIMENTO
 Amostra: 200 µL de plasma + 400 µL de HCl 2 M + 400 µL de DNPH 10 mM em HCl 2 M. Branco da amostra: 200 µL de plasma + 400 µL de HCl 2 M + 400 µL de HCl 2 M (sem DNPH). Volume total: 1.000 µL em cada tubo.
 Em eppendorfs, pipetar conforme tabela a seguir, respeitando estritamente o branco da amostra para subtração da absorção intrínseca do plasma:
+| Componente | Amostra (µL) | Branco da Amostra (µL) |
+| --- | --- | --- |
+| Plasma | 200 | 200 |
+| HCl 2 M | 400 | 400 |
+| DNPH 10 mM em HCl 2 M | 400 | — |
+| HCl 2 M (no lugar do DNPH) | — | 400 |
+| Volume total | 1.000 | 1.000 |
 Pipetar o DNPH em ambiente escuro.
 Vortexar e manter no escuro por 1 hora, vortexando a cada 15 minutos (5 vezes).
 Adicionar 500 µL de TCA 20%. Vortexar. Centrifugar a 11.000 × g (NT 805: ≈ 10.900 rpm; centrífuga compacta: ≈ 11.900 rpm) por 3 minutos. Descartar sobrenadante.
