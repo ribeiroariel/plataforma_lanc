@@ -12,20 +12,3 @@ Nenhum dos ensaios abaixo tem, no material de referência consultado para este m
 | Ácido ascórbico | 1,0–3,5 µg·mg tecido⁻¹ | Omaye et al., 1979 |
 | H₂O₂ tecidual | 0,1–0,5 nmol H₂O₂·mg tecido⁻¹ | Pick & Keisari, 1980 |
 | Proteínas (Lowry) | 2–6 mg prot·mL⁻¹ | Lowry et al., 1951 |
-1. FAIXAS EM ABSORBÂNCIA
-Absorbância que o grupo controle deve dar no aparelho, para conferir na bancada antes de calcular. É uma estimativa calculada a partir da tabela acima, não um valor publicado.
-| Ensaio | Leitura | Absorbância esperada (controle) |
-| --- | --- | --- |
-| CAT | 240 nm, queda por minuto | 0,052–0,42 |
-| SOD | 420 nm, subida por minuto | Abaixo do controle do dia (0,030–0,070); metade dele = 50% de inibição |
-| TBARS | 535 nm, zerado no branco | 0,015–0,20 |
-| T-SH (tióis totais) | 412 nm, menos os brancos | 0,026–0,19 |
-| NP-SH (GSH) | 412 nm, menos os brancos | 0,005–0,038 |
-| Dissulfetos | 412 nm, total menos tióis livres | 0,005–0,12 |
-| Proteínas carboniladas | 370 nm, menos o branco da amostra | 0,003–0,066 |
-| Ácido ascórbico | 520 nm | Só pela curva do dia (a cor cai quando há mais ascorbato) |
-| H₂O₂ tecidual | 610 nm | Só pela curva do dia |
-| Proteínas (Lowry) | 650 nm | Entre os tubos de 20 e 60 µg da curva do dia |
-Obs.: Como foi calculado — valor esperado × proteína × fração da amostra no volume lido × ε do protocolo, com proteína de 2–6 mg/mL, a faixa do Lowry de córtex (provisória para hipocampo). O limite de baixo usa o menor valor com a menor proteína; o de cima, o maior com a maior.
-Obs.: Vale para os volumes do protocolo e caminho óptico de 1 cm (cubeta ou microcubeta). Na microplaca de 96 poços com 250 µL, o caminho é de ≈ 0,7 cm: multiplicar a faixa por 0,7.
-Obs.: Fora da faixa não invalida a leitura sozinho: conferir a proteína da amostra, os brancos e a diluição. O resultado que vale é o normalizado por proteína.

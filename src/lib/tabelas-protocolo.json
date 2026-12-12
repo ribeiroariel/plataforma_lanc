@@ -131,18 +131,6 @@
       "altura": 563
     }
   },
-  "a14c6eb5c6": {
-    "larga": {
-      "src": "/protocolos/tabelas/valores-referencia-cerebelo-2-a14c6e-larga.png",
-      "largura": 680,
-      "altura": 648
-    },
-    "estreita": {
-      "src": "/protocolos/tabelas/valores-referencia-cerebelo-2-a14c6e-estreita.png",
-      "largura": 340,
-      "altura": 682
-    }
-  },
   "a90dfea788": {
     "larga": {
       "src": "/protocolos/tabelas/valores-referencia-cortex-1-a90dfe-larga.png",
@@ -167,18 +155,6 @@
       "altura": 470
     }
   },
-  "33edea98ee": {
-    "larga": {
-      "src": "/protocolos/tabelas/valores-referencia-eritrocitos-2-33edea-larga.png",
-      "largura": 680,
-      "altura": 417
-    },
-    "estreita": {
-      "src": "/protocolos/tabelas/valores-referencia-eritrocitos-2-33edea-estreita.png",
-      "largura": 340,
-      "altura": 438
-    }
-  },
   "a1fb26b1e3": {
     "larga": {
       "src": "/protocolos/tabelas/valores-referencia-figado-1-a1fb26-larga.png",
@@ -189,18 +165,6 @@
       "src": "/protocolos/tabelas/valores-referencia-figado-1-a1fb26-estreita.png",
       "largura": 340,
       "altura": 591
-    }
-  },
-  "079d02cb5d": {
-    "larga": {
-      "src": "/protocolos/tabelas/valores-referencia-figado-2-079d02-larga.png",
-      "largura": 680,
-      "altura": 585
-    },
-    "estreita": {
-      "src": "/protocolos/tabelas/valores-referencia-figado-2-079d02-estreita.png",
-      "largura": 340,
-      "altura": 634
     }
   },
   "306ee1abe6": {
@@ -215,18 +179,6 @@
       "altura": 322
     }
   },
-  "449387fb20": {
-    "larga": {
-      "src": "/protocolos/tabelas/valores-referencia-plasma-2-449387-larga.png",
-      "largura": 680,
-      "altura": 291
-    },
-    "estreita": {
-      "src": "/protocolos/tabelas/valores-referencia-plasma-2-449387-estreita.png",
-      "largura": 340,
-      "altura": 290
-    }
-  },
   "32a26f04fd": {
     "larga": {
       "src": "/protocolos/tabelas/valores-referencia-rins-1-32a26f-larga.png",
@@ -237,18 +189,6 @@
       "src": "/protocolos/tabelas/valores-referencia-rins-1-32a26f-estreita.png",
       "largura": 340,
       "altura": 241
-    }
-  },
-  "d3f496b022": {
-    "larga": {
-      "src": "/protocolos/tabelas/valores-referencia-rins-2-d3f496-larga.png",
-      "largura": 680,
-      "altura": 228
-    },
-    "estreita": {
-      "src": "/protocolos/tabelas/valores-referencia-rins-2-d3f496-estreita.png",
-      "largura": 340,
-      "altura": 226
     }
   }
 }
