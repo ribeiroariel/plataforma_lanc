@@ -258,7 +258,11 @@ export default async function PaginaResultado({
 
   // --- Progresso (cabeçalho e indicadores das abas) ---
   const totalPassos = procedimentoDoSlug(projetoTeste.teste_slug)?.length ?? 0;
-  const passosFeitos = (passos ?? []).filter((p) => p.feito).length;
+  // Teste encerrado conta o procedimento como completo (passos novos que
+  // entrarem depois no checklist não deixam um teste fechado "pela metade").
+  const passosFeitos = projetoTeste.encerrado
+    ? totalPassos
+    : (passos ?? []).filter((p) => p.feito).length;
   const ratosConfirmados = (resultados ?? []).filter(
     (r) => r.confirmado && roster.some((x) => String(x.numero) === r.rato)
   ).length;

@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { ComponentesReceita } from "@/components/ComponentesReceita";
 import {
   ENSAIOS_DIA,
   escalarEnsaioDia,
@@ -30,20 +31,7 @@ function fmtVol(ul: number): string {
 }
 
 function TabelaComponentes({ componentes }: { componentes: Componente[] }) {
-  return (
-    <table className="w-full border-collapse text-sm">
-      <tbody>
-        {componentes.map((c, i) => (
-          <tr key={i} className="border-b border-rule/60">
-            <td className="py-1 pr-4 text-ink">{c.nome}</td>
-            <td className="py-1 whitespace-nowrap font-mono tabular-nums text-ink">
-              {fmtQtd(c.quantidade)} {c.unidade}
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  );
+  return <ComponentesReceita componentes={componentes} fmtQtd={fmtQtd} />;
 }
 
 function Badge({ tipo }: { tipo: ReagenteDiaEscalado["tipo"] }) {

@@ -1,6 +1,7 @@
 "use client";
 
 import { CampoAmostras, useAmostrasDoDia } from "./AmostrasDoDia";
+import { ComponentesReceita } from "@/components/ComponentesReceita";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -70,34 +71,12 @@ function ReceitaReagente({
         {reagente.tipo === "escala" ? " (+10%)" : ""}
       </p>
       {reagente.tipo === "escala" && reagente.componentesEscalados && (
-        <table className="w-full border-collapse text-sm">
-          <tbody>
-            {reagente.componentesEscalados.map((c, i) => (
-              <tr key={i} className="border-b border-rule/50 last:border-0">
-                <td className="py-0.5 pr-3 text-ink">{c.nome}</td>
-                <td className="py-0.5 whitespace-nowrap font-mono tabular-nums text-ink">
-                  {fmtQtd(c.quantidade)} {c.unidade}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <ComponentesReceita componentes={reagente.componentesEscalados} fmtQtd={fmtQtd} compacta />
       )}
       {reagente.tipo === "loteMinimo" && (
         <>
           {reagente.componentesMinimo && (
-            <table className="w-full border-collapse text-sm">
-              <tbody>
-                {reagente.componentesMinimo.map((c, i) => (
-                  <tr key={i} className="border-b border-rule/50 last:border-0">
-                    <td className="py-0.5 pr-3 text-ink">{c.nome}</td>
-                    <td className="py-0.5 whitespace-nowrap font-mono tabular-nums text-ink">
-                      {fmtQtd(c.quantidade)} {c.unidade}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <ComponentesReceita componentes={reagente.componentesMinimo} fmtQtd={fmtQtd} compacta />
           )}
           {reagente.solvente && (
             <p className="mt-1 text-xs text-ink-soft">Solvente: {reagente.solvente}</p>

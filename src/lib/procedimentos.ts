@@ -52,7 +52,7 @@ function carboniladas(pipetagem: PassoProcedimento): PassoProcedimento[] {
       texto: "Preparar o TCA 20% (m/v).",
       reagenteDia: "TCA 20% (m/v)",
       dobraBranco: true,
-      obs: "Usado na amostra e no branco → preparar para o dobro de tubos. Dissolver e completar q.s.p. — nunca pesar no volume final.",
+      obs: "Usado na amostra e no branco → preparar para o dobro de tubos. Dissolver o TCA em parte da água e completar até o volume final na proveta ou no balão (não somar a água ao TCA).",
     },
     {
       id: "carbonil-prep-guanidina",
@@ -60,6 +60,14 @@ function carboniladas(pipetagem: PassoProcedimento): PassoProcedimento[] {
       reagenteDia: "Guanidina 6 M",
       dobraBranco: true,
       obs: "Usada na amostra e no branco → preparar para o dobro de tubos.",
+    },
+    {
+      id: "carbonil-prep-lavagem",
+      texto:
+        "Preparar a solução de lavagem: etanol P.A. + acetato de etila 1:1 (v/v), numa solução única — assim cada lavagem é uma pipetagem só (1.000 µL).",
+      reagenteDia: "Solução de lavagem — etanol P.A. + acetato de etila (1:1)",
+      dobraBranco: true,
+      obs: "Inflamável — preparar na capela, frasco bem fechado. Usada nas 3 lavagens, na amostra e no branco.",
     },
     {
       id: "carbonil-qc-dnph",
@@ -79,16 +87,16 @@ function carboniladas(pipetagem: PassoProcedimento): PassoProcedimento[] {
     },
     {
       id: "carbonil-lavagem-1",
-      texto: `1ª lavagem: ressuspender o pellet em 500 µL de etanol P.A. + 500 µL de acetato de etila. Vortexar. ${CENTRIFUGA}. Descartar o sobrenadante.`,
+      texto: `1ª lavagem: ressuspender o pellet em 1.000 µL da solução de lavagem (etanol P.A. + acetato de etila 1:1). Vortexar. ${CENTRIFUGA}. Descartar o sobrenadante.`,
       obs: "Etanol e acetato de etila são inflamáveis — na capela/copa química, com EPI.",
     },
     {
       id: "carbonil-lavagem-2",
-      texto: `2ª lavagem: ressuspender o pellet em 500 µL de etanol P.A. + 500 µL de acetato de etila. Vortexar. ${CENTRIFUGA}. Descartar o sobrenadante.`,
+      texto: `2ª lavagem: ressuspender o pellet em 1.000 µL da solução de lavagem (etanol P.A. + acetato de etila 1:1). Vortexar. ${CENTRIFUGA}. Descartar o sobrenadante.`,
     },
     {
       id: "carbonil-lavagem-3",
-      texto: `3ª lavagem: ressuspender o pellet em 500 µL de etanol P.A. + 500 µL de acetato de etila. Vortexar. ${CENTRIFUGA}. Descartar o sobrenadante.`,
+      texto: `3ª lavagem: ressuspender o pellet em 1.000 µL da solução de lavagem (etanol P.A. + acetato de etila 1:1). Vortexar. ${CENTRIFUGA}. Descartar o sobrenadante.`,
     },
     {
       id: "carbonil-guanidina",
