@@ -48,6 +48,11 @@ Next 16.2.10 App Router, React 19.2.4, Tailwind 4, `@supabase/ssr`).
   `src/lib/testes.ts` — ver script que gerou os cortes em
   `$CLAUDE_JOB_DIR` (não versionado; se precisar refatiar após o manual
   mudar, recriar o script de corte por número de linha).
+- **Tabelas dos protocolos são imagens** (pedido do Ariel, dez/2026). A fonte é a
+  tabela markdown `| a | b |` no `.md`; depois de criar ou editar uma, rodar
+  `node scripts/gerar-tabelas-protocolos.mjs` (gera os PNG em
+  `public/protocolos/tabelas/` e `src/lib/tabelas-protocolo.json`). Sem a
+  imagem correspondente, o site mostra a tabela em HTML.
 - `/testes/lowry-cortex-rins/calculadora` — calculadora **solta** da curva
   padrão de Lowry (sem vínculo com projeto/rato): bolsista digita a
   absorbância dos 6 tubos padrão (0, 10, 20, 40, 60, 80 µg de BSA), a

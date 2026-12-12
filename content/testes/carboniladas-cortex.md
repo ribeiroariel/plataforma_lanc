@@ -38,18 +38,11 @@ Obs.: Sempre adicionar o ácido à água. Reação exotérmica.
 13.4. PROCEDIMENTO
 Controle de Qualidade — DNPH e Branco da Amostra: a absorbância do branco da amostra (amostra + HCl, sem DNPH) após todo o procedimento deve ser ≤ 0,050 Abs a 370 nm. O DNPH recém-preparado deve ter coloração amarela clara; precipitado ou coloração alaranjada indica degradação — descartar e preparar novo lote. Se a absorbância das amostras for negativa após a subtração do branco, verificar: (1) se o branco da amostra foi lido antes das amostras; (2) se o DNPH estava dentro do prazo (preparar no dia).
 Em eppendorfs, pipetar conforme tabela:
-Componente
-Amostra (µL)
-Branco da Amostra (µL)
-Sobrenadante
-200
-200
-HCl 2 M
-—
-400
-DNPH 10 mM
-400
-—
+| Componente | Amostra (µL) | Branco da Amostra (µL) |
+| --- | --- | --- |
+| Sobrenadante | 200 | 200 |
+| HCl 2 M | — | 400 |
+| DNPH 10 mM | 400 | — |
 IMPORTANTE: pipetar o DNPH SEMPRE em ambiente escuro (luz reduzida, bancada protegida). A exposição à luz degrada o DNPH e compromete o ensaio.
 Vortexar e manter no escuro por 1 hora, vortexando a cada 15 minutos (5 vezes).
 Adicionar 500 µL de TCA 20%. Vortexar. Centrifugar a 11.000 × g (NT 805: ≈ 10.900 rpm; centrífuga compacta: ≈ 11.900 rpm) por 3 minutos. Descartar sobrenadante.

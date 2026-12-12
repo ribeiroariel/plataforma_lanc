@@ -37,27 +37,14 @@ KCl 1,15% (m/v) — estoque
 Controle de Qualidade — TBA e Branco: após a incubação e centrifugação, a absorbância do branco (KCl no lugar da amostra) deve ser ≤ 0,050 Abs a 535 nm. Se o branco apresentar A₅₃₅ > 0,080: a solução de TBA está degradada (coloração amarelada) ou contaminada — preparar novo estoque. O TBA também pode absorver a 535 nm quando oxidado; inspecionar visualmente a solução antes de cada uso. Solução de TBA de boa qualidade é branca ou levemente amarelo-pálida.
 Centrifugar as amostras a 3.000 × g por 10 minutos; usar o sobrenadante (NT 805: ≈ 5.700 rpm; centrífuga compacta: ≈ 6.200 rpm).
 Em tubos de vidro, preparar conforme tabela:
-Componente
-Amostra (µL)
-Branco (µL)
-Sobrenadante
-200
-—
-KCl 1,15%
-—
-200
-SDS 8,1%
-20
-20
-Ácido acético 20% pH 3,5
-600
-600
-TBA 0,8%
-600
-600
-H₂O ultrapura (milli-Q)
-280
-280
+| Componente | Amostra (µL) | Branco (µL) |
+| --- | --- | --- |
+| Sobrenadante | 200 | — |
+| KCl 1,15% | — | 200 |
+| SDS 8,1% | 20 | 20 |
+| Ácido acético 20% pH 3,5 | 600 | 600 |
+| TBA 0,8% | 600 | 600 |
+| H₂O ultrapura (milli-Q) | 280 | 280 |
 Tampar os tubos e incubar em banho-maria fervente (95 °C) por 60 minutos.
 Deixar esfriar. Transferir para eppendorfs e centrifugar a 3.000 × g por 10 minutos (NT 805: ≈ 5.700 rpm; centrífuga compacta: ≈ 6.200 rpm).
 Leitura no espectrofotômetro: zerar com o branco a 535 nm e ler a absorbância do sobrenadante (cubeta).

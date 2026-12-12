@@ -26,6 +26,11 @@ function dirTestes() {
   return path.join(process.cwd(), "content", "testes");
 }
 
+/** Texto do protocolo, com quebras de linha normalizadas (CRLF no Windows). */
+function lerMd(slug: string): string {
+  return readFileSync(path.join(dirTestes(), `${slug}.md`), "utf-8").replace(/\r\n/g, "\n");
+}
+
 /** slug do mesmo ensaio na base "córtex", ou null se não for variante. */
 function slugBase(slug: string): string | null {
   if (slug.endsWith("-cortex")) return null;
@@ -67,19 +72,17 @@ function indiceSecao(linhas: string[], regexTitulo: RegExp): number {
  * seções compartilhadas do córtex/rins; para os demais, devolve como está.
  */
 export function conteudoProtocolo(slug: string): string {
-  const bruto = readFileSync(path.join(dirTestes(), `${slug}.md`), "utf-8");
+  const bruto = lerMd(slug);
   const base = slugBase(slug);
   if (!base) return bruto;
 
   const varLinhas = bruto.split("\n");
-  const baseLinhas = readFileSync(
-    path.join(dirTestes(), `${base}.md`),
-    "utf-8"
-  ).split("\n");
+  const baseLinhas = lerMd(base).split("\n");
 
   const fimMeta = fimMetadados(varLinhas);
   const idxPrincipio = indiceSecao(baseLinhas, /PRINCÍPIO/i);
-  const idxProcedimento = indiceSecao(baseLinhas, /PROCEDIMENTO/i);
+  // O Lowry não tem seção "Procedimento": a bancada começa na curva padrão.
+  const idxProcedimento = indiceSecao(baseLinhas, /PROCEDIMENTO|CURVA PADRÃO/i);
   const idxExpressao = indiceSecao(baseLinhas, /EXPRESSÃO/i);
   if (fimMeta < 0 || idxPrincipio < 0 || idxProcedimento < 0) {
     return bruto; // formato inesperado — melhor não arriscar, mostra o cru
@@ -123,12 +126,33 @@ export function conteudoProtocolo(slug: string): string {
     return "";
   })();
 
+  // "Usar o procedimento descrito na seção N, sem alterações": a seção N é a do
+  // córtex, em outra aba. Traz os passos (e a tabela de pipetagem) para cá.
+  if (procedimentoVar.some((l) => /^Usar o procedimento descrito .*sem alterações/i.test(l))) {
+    const fimProc = baseLinhas.findIndex(
+      (l, i) => i > idxProcedimento && (/^Descarte/i.test(l.trim()) || i === idxExpressao)
+    );
+    const passos = baseLinhas.slice(idxProcedimento, fimProc < 0 ? undefined : fimProc);
+    // As seções do córtex mantêm o próprio título quando são mais de uma
+    // (ex.: determinação total e tióis livres); sozinha, o título é redundante.
+    const umaSecao = passos.filter((l) => RE_SECAO.test(l)).length === 1;
+    procedimentoVar.push(...(umaSecao ? passos.slice(1) : passos));
+  }
+
+  // "seção N" é a numeração do manual impresso; aqui os passos vêm logo abaixo.
+  const procedimento = procedimentoVar.map((l) =>
+    l.replace(
+      /^Usar o procedimento descrito na seção (\d+), sem alterações/i,
+      "Usar o procedimento do córtex cerebral (seção $1 do manual, passos abaixo), sem alterações"
+    )
+  );
+
   const partes = [
     ...metadados,
     "",
     ...compartilhado,
     `0.1. PROCEDIMENTO${nomeDoTecido ? ` — ${nomeDoTecido}` : ""}`,
-    ...procedimentoVar,
+    ...procedimento,
     ...(expressao.length > 0 ? ["", ...expressao] : []),
     ...descarteVar,
   ];
