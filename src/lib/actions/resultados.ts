@@ -487,6 +487,20 @@ export async function encerrarTeste(
   if (!pt) return { erro: "Teste não encontrado." };
   if (pt.encerrado) return { erro: "Este teste já está encerrado." };
 
+  // Não deixa encerrar sem nenhum rato gravado: o encerramento trava o teste,
+  // e um teste fechado vazio (ex.: absorbâncias só digitadas, sem confirmar)
+  // perde os dados sem ninguém perceber.
+  const { count: nResultados } = await supabase
+    .from("resultados_teste")
+    .select("id", { count: "exact", head: true })
+    .eq("projeto_teste_id", projetoTesteId);
+  if (!nResultados) {
+    return {
+      erro:
+        "Nenhum rato foi registrado neste teste. Confirme as leituras na aba Registro (✓ em cada rato) antes de encerrar.",
+    };
+  }
+
   // Ao encerrar, todo o checklist do procedimento fica marcado como feito.
   // Tem de ser ANTES de marcar o teste como encerrado: depois disso o banco
   // bloqueia gravações em projeto_teste_passos. Passos já marcados mantêm quem
