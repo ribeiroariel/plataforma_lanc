@@ -2,7 +2,7 @@
 
 import { CampoAmostras, useAmostrasDoDia } from "./AmostrasDoDia";
 import { ComponentesReceita } from "@/components/ComponentesReceita";
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { marcarPasso, salvarLavagens } from "@/lib/actions/resultados";
@@ -132,7 +132,11 @@ export default function ChecklistProcedimento({
   const router = useRouter();
   const [pend, iniciar] = useTransition();
   const [erro, setErro] = useState<string | null>(null);
-  const [emAndamento, setEmAndamento] = useState<string | null>(null);
+  // Marcação otimista: o passo risca na hora; a gravação vai em segundo plano
+  // e só desfaz se o servidor recusar. A página recarrega (cabeçalho/abas) uma
+  // vez só, depois que a pessoa para de clicar.
+  const [marcados, setMarcados] = useState<Record<string, boolean>>({});
+  const timerRefresh = useRef<ReturnType<typeof setTimeout> | null>(null);
   const { n } = useAmostrasDoDia();
 
   const [nLav, setNLav] = useState(lavagens ?? LAVAGENS_PADRAO);
@@ -170,19 +174,29 @@ export default function ChecklistProcedimento({
   }
 
   const temReceita = passos.some((p) => p.reagenteDia);
-  const feitos = passos.filter((p) => estado[p.id]?.feito).length;
+  const feitoDe = (id: string) => marcados[id] ?? estado[id]?.feito ?? false;
+  const feitos = passos.filter((p) => feitoDe(p.id)).length;
   const nomeLavagem = passos.find((p) => p.id === "carbonil-prep-lavagem")?.reagenteDia;
 
   function alternar(passoId: string, feito: boolean) {
     if (!podeMarcar) return;
     setErro(null);
-    setEmAndamento(passoId);
-    iniciar(async () => {
-      const res = await marcarPasso({ projetoId, projetoTesteId, passoId, feito });
-      setEmAndamento(null);
-      if ("erro" in res) setErro(res.erro);
-      else router.refresh();
-    });
+    setMarcados((p) => ({ ...p, [passoId]: feito }));
+    void (async () => {
+      let res: Awaited<ReturnType<typeof marcarPasso>>;
+      try {
+        res = await marcarPasso({ projetoId, projetoTesteId, passoId, feito });
+      } catch {
+        res = { erro: "Sem conexão — o passo não foi salvo. Tente de novo." };
+      }
+      if ("erro" in res) {
+        setMarcados((p) => ({ ...p, [passoId]: !feito }));
+        setErro(res.erro);
+        return;
+      }
+      if (timerRefresh.current) clearTimeout(timerRefresh.current);
+      timerRefresh.current = setTimeout(() => iniciar(() => router.refresh()), 1200);
+    })();
   }
 
   return (
@@ -239,7 +253,7 @@ export default function ChecklistProcedimento({
       <ol className="flex flex-col gap-2">
         {passos.map((p, i) => {
           const st = estado[p.id];
-          const feito = st?.feito ?? false;
+          const feito = feitoDe(p.id);
           return (
             <li
               key={p.id}
@@ -255,7 +269,7 @@ export default function ChecklistProcedimento({
                 <input
                   type="checkbox"
                   checked={feito}
-                  disabled={!podeMarcar || (pend && emAndamento === p.id)}
+                  disabled={!podeMarcar}
                   onChange={(e) => alternar(p.id, e.target.checked)}
                   className="mt-1 h-4 w-4 shrink-0 accent-signal disabled:opacity-50"
                 />

@@ -131,7 +131,7 @@ export async function marcarPasso(dados: {
     return { erro: "Não foi possível salvar o passo: " + error.message };
   }
 
-  revalidatePath(`/projetos/${dados.projetoId}/testes/${dados.projetoTesteId}`);
+  // Sem revalidatePath: o checklist marca na hora e recarrega a página uma vez só (debounce no cliente).
   return { sucesso: true };
 }
 
@@ -274,7 +274,10 @@ export async function confirmarCelula(dados: {
   valorCalculado: number | null;
   dentroDoPadrao: boolean | null;
   observacoes: string | null;
-}): Promise<{ erro: string } | { sucesso: true }> {
+}): Promise<
+  | { erro: string; salvo?: string; ratoFechado?: boolean }
+  | { sucesso: true; ratoFechado?: boolean }
+> {
   const supabase = await createClient();
 
   const {
@@ -289,18 +292,36 @@ export async function confirmarCelula(dados: {
     .eq("rato", dados.rato)
     .maybeSingle();
 
-  if (atual?.confirmado) {
-    return { erro: "Este rato já está totalmente confirmado." };
-  }
-
   const leiturasAtual = (atual?.leituras ?? {}) as {
     colunas?: Record<string, string>;
   };
   const colunas = { ...(leiturasAtual.colunas ?? {}) };
-  if (colunas[dados.colKey] !== undefined) {
-    return { erro: "Esta célula já foi confirmada." };
+  const jaSalvo = colunas[dados.colKey];
+  // Mesmo valor que já está gravado = reenvio (Enter duas vezes, resposta que
+  // se perdeu na rede, envio pendente depois de voltar a internet). Não é erro.
+  const mesmoValor =
+    jaSalvo !== undefined &&
+    (String(jaSalvo) === dados.valor ||
+      (Number.isFinite(Number(jaSalvo)) && Number(jaSalvo) === Number(dados.valor)));
+
+  if (atual?.confirmado) {
+    return mesmoValor
+      ? { sucesso: true, ratoFechado: true }
+      : {
+          erro: "Este rato já estava fechado com outro valor — o valor gravado foi mantido.",
+          salvo: jaSalvo === undefined ? undefined : String(jaSalvo),
+          ratoFechado: true,
+        };
   }
-  colunas[dados.colKey] = dados.valor;
+  if (jaSalvo !== undefined && !mesmoValor) {
+    return {
+      erro: `Esta célula já estava gravada com ${jaSalvo} — o valor gravado foi mantido.`,
+      salvo: String(jaSalvo),
+    };
+  }
+  // Já gravada com o mesmo valor e não é a última da linha: nada a fazer.
+  if (mesmoValor && !dados.completa) return { sucesso: true };
+  colunas[dados.colKey] = jaSalvo !== undefined ? String(jaSalvo) : dados.valor;
 
   const leituras = { tipo: dados.tipo, colunas, sessao: dados.sessao };
 
