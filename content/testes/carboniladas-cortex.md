@@ -32,6 +32,9 @@ Dissolver 2,0 g de TCA em ~7 mL de água ultrapura (milli-Q); completar para 10 
 Obs.: Nunca pesar o soluto no volume final — usar q.s.p. após dissolução.
 Guanidina 6 M em Tampão Fosfato de Potássio 20 mM pH 2,3 (preparar no dia)
 Pesar 14,33 g de cloridrato de guanidina (PM = 95,53 g/mol); dissolver em ~15 mL de tampão fosfato de potássio 20 mM pH 2,3; completar para 25 mL em balão volumétrico (q.s.p. 25 mL). Preparar no dia do experimento.
+Solução de lavagem — etanol P.A. + acetato de etila 1:1 (v/v) (preparar no dia)
+Misturar 33 mL de etanol P.A. + 33 mL de acetato de etila numa solução única (1.000 µL por tubo em cada lavagem; amostra e branco; 3 lavagens; 10 amostras + 10%). Assim cada lavagem é uma pipetagem só.
+Obs.: Inflamável — preparar na capela, em frasco bem fechado. Com 4 lavagens, preparar 44 mL + 44 mL.
 HCl 2 M
 Em balão de 250 mL: PRIMEIRO 100 mL de água ultrapura (milli-Q); depois 42 mL de HCl concentrado; q.s.p. 250 mL.
 Obs.: Sempre adicionar o ácido à água. Reação exotérmica.
@@ -46,9 +49,9 @@ Em eppendorfs, pipetar conforme tabela:
 IMPORTANTE: pipetar o DNPH SEMPRE em ambiente escuro (luz reduzida, bancada protegida). A exposição à luz degrada o DNPH e compromete o ensaio.
 Vortexar e manter no escuro por 1 hora, vortexando a cada 15 minutos (5 vezes).
 Adicionar 500 µL de TCA 20%. Vortexar. Centrifugar a 11.000 × g (NT 805: ≈ 10.900 rpm; centrífuga compacta: ≈ 11.900 rpm) por 3 minutos. Descartar sobrenadante.
-Ressuspender o pellet em 500 µL de etanol P.A. + 500 µL de acetato de etila.
+Ressuspender o pellet em 1.000 µL da solução de lavagem (etanol P.A. + acetato de etila 1:1, preparada numa solução única — ver reagentes).
 Obs.: Etanol e acetato de etila são inflamáveis (FURB 40259 — solventes orgânicos não halogenados). Realizar na capela com EPI adequado.
-Vortexar e centrifugar a 11.000 × g (NT 805: ≈ 10.900 rpm; centrífuga compacta: ≈ 11.900 rpm) por 3 minutos. Descartar sobrenadante. Repetir mais 2 vezes (3 lavagens no total).
+Vortexar e centrifugar a 11.000 × g (NT 805: ≈ 10.900 rpm; centrífuga compacta: ≈ 11.900 rpm) por 3 minutos. Descartar sobrenadante. Repetir mais 2 vezes (3 lavagens no total; o número de lavagens pode ser ajustado de 1 a 4 no checklist do teste).
 Ressuspender em 600 µL de guanidina 6 M. Vortexar. Incubar a 60 °C por 15 minutos.
 Centrifugar a 11.000 × g (NT 805: ≈ 10.900 rpm; centrífuga compacta: ≈ 11.900 rpm) por 3 minutos. Leitura no espectrofotômetro: zerar com HCl 2 M a 370 nm e ler o branco primeiro (cubeta de plástico).
 Leitura no Infinite 200 Pro: pipetar em microplaca UV-Star de 96 poços; incluir o branco (HCl 2 M) em poço/slot adicional (o equipamento não zera como o espectro — subtrair o branco das amostras posteriormente). Ler a 370 nm.
