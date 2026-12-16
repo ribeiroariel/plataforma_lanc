@@ -8,7 +8,7 @@ Obs.: O Infinite 200 Pro somente pode ser utilizado na presença de um dos respo
 Vórtex, centrífuga, banho-maria 60 °C, eppendorfs, micropipetas, papel alumínio;
 Etanol P.A. e acetato de etila — realizar na copa química.
 25.3. REAGENTES
-Todos os reagentes do ensaio de proteínas carboniladas (DNPH 10 mM, HCl 2 M, TCA 20%, Guanidina 6 M) são os mesmos descritos na seção 13.3. Preparar no dia do experimento. Ver seção 37 para tampões.
+Todos os reagentes do ensaio de proteínas carboniladas (DNPH 10 mM, HCl 2 M, TCA 20%, Guanidina 6 M e a solução de lavagem etanol P.A. + acetato de etila 1:1) são os mesmos descritos na seção 13.3. Preparar no dia do experimento. Ver seção 37 para tampões.
 Controle de Qualidade — DNPH Plasma: a absorbância do branco da amostra (plasma + HCl, sem DNPH) após todo o procedimento deve ser ≤ 0,100 Abs a 370 nm. Se > 0,100: o plasma tem alta absorção basal intrínseca — aumentar o número de lavagens com etanol/acetato de etila para 4 ciclos. DNPH com coloração alaranjada indica degradação — descartar e preparar novo lote no dia.
 25.4. PROCEDIMENTO
 Amostra: 200 µL de plasma + 400 µL de HCl 2 M + 400 µL de DNPH 10 mM em HCl 2 M. Branco da amostra: 200 µL de plasma + 400 µL de HCl 2 M + 400 µL de HCl 2 M (sem DNPH). Volume total: 1.000 µL em cada tubo.
@@ -23,8 +23,8 @@ Em eppendorfs, pipetar conforme tabela a seguir, respeitando estritamente o bran
 Pipetar o DNPH em ambiente escuro.
 Vortexar e manter no escuro por 1 hora, vortexando a cada 15 minutos (5 vezes).
 Adicionar 500 µL de TCA 20%. Vortexar. Centrifugar a 11.000 × g (NT 805: ≈ 10.900 rpm; centrífuga compacta: ≈ 11.900 rpm) por 3 minutos. Descartar sobrenadante.
-Ressuspender o pellet em 500 µL de etanol P.A. + 500 µL de acetato de etila. Realizar na copa química (eluição de vapores). EPI: luvas nitrílicas, jaleco, óculos.
-Vortexar e centrifugar a 11.000 × g (NT 805: ≈ 10.900 rpm; centrífuga compacta: ≈ 11.900 rpm) por 3 minutos. Descartar sobrenadante. Repetir mais 2 vezes (3 lavagens no total).
+Ressuspender o pellet em 1.000 µL da solução de lavagem (etanol P.A. + acetato de etila 1:1, preparada numa solução única — ver reagentes). Realizar na copa química (eluição de vapores). EPI: luvas nitrílicas, jaleco, óculos.
+Vortexar e centrifugar a 11.000 × g (NT 805: ≈ 10.900 rpm; centrífuga compacta: ≈ 11.900 rpm) por 3 minutos. Descartar sobrenadante. Repetir mais 2 vezes (3 lavagens no total; o número de lavagens pode ser ajustado de 1 a 4 no checklist do teste).
 Ressuspender o pellet em 600 µL de guanidina 6 M (ver seção 37). Vortexar. Incubar a 60 °C por 15 minutos. Centrifugar a 11.000 × g (NT 805: ≈ 10.900 rpm; centrífuga compacta: ≈ 11.900 rpm) por 3 minutos. Zerar com HCl 2 M a 370 nm. Ler o branco da amostra primeiro, depois as amostras.
 25.5. EXPRESSÃO DOS RESULTADOS
 ε₃₇₀ = 22.000 M⁻¹·cm⁻¹. Resultados em nmol carbonila · mg proteína⁻¹. Incluir sempre o branco da amostra (plasma + HCl, sem DNPH) para subtração da absorbância basal do plasma.

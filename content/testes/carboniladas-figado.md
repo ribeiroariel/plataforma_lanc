@@ -14,8 +14,8 @@ nmol carbonila·mg proteína⁻¹
 Amostra: 200 µL do homogeneizado 10% de fígado + 400 µL de DNPH 10 mM em HCl 2 M. Branco da amostra individual para cada tubo: 200 µL do homogeneizado + 400 µL de HCl 2 M (sem DNPH). Pipetar o DNPH em ambiente escuro.
 Vortexar e manter no escuro por 1 hora, vortexando a cada 15 minutos (5 vezes).
 Adicionar 500 µL de TCA 20%. Vortexar. Centrifugar a 11.000 × g (NT 805: ≈ 10.900 rpm; centrífuga compacta: ≈ 11.900 rpm) por 3 minutos. Descartar sobrenadante.
-Ressuspender o pellet em 500 µL de etanol P.A. + 500 µL de acetato de etila.
-Vortexar e centrifugar a 11.000 × g (NT 805: ≈ 10.900 rpm; centrífuga compacta: ≈ 11.900 rpm) por 3 minutos. Descartar sobrenadante. Repetir mais 2 vezes (3 lavagens no total).
+Ressuspender o pellet em 1.000 µL da solução de lavagem (etanol P.A. + acetato de etila 1:1, preparada numa solução única — ver reagentes).
+Vortexar e centrifugar a 11.000 × g (NT 805: ≈ 10.900 rpm; centrífuga compacta: ≈ 11.900 rpm) por 3 minutos. Descartar sobrenadante. Repetir mais 2 vezes (3 lavagens no total; o número de lavagens pode ser ajustado de 1 a 4 no checklist do teste).
 Etanol e acetato de etila são inflamáveis (FURB 40259). Realizar na copa química com EPI completo.
 Ressuspender em 600 µL de guanidina 6 M. Vortexar. Incubar a 60 °C por 15 minutos.
 Centrifugar a 11.000 × g (NT 805: ≈ 10.900 rpm; centrífuga compacta: ≈ 11.900 rpm) por 3 minutos. Zerar com HCl 2 M a 370 nm. Ler o branco da amostra primeiro, depois as amostras.
